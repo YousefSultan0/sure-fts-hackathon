@@ -43,10 +43,14 @@ class Zakat::ReviewsController < ApplicationController
     end
   end
 
-  # Finalizes this Hijri year's statement.
+  # Finalizes this Hijri year's statement. The user may adjust the "due now"
+  # amount inline on step 3; it is saved as the statement's due amount while
+  # the calculated figure stays in the snapshot.
   def create
-    unless params[:metals_held_full_year] == "1"
-      return redirect_to zakat_review_path(step: 3), alert: t(".confirm_required")
+    due_amount = nil
+    if params.key?(:due_amount)
+      due_amount = parse_amount(params[:due_amount])
+      return redirect_to zakat_review_path(step: 3), alert: t(".invalid_amount") if due_amount.nil?
     end
 
     result = Zakat::Calculator.new(user: Current.user, profile: @profile).call
@@ -54,13 +58,21 @@ class Zakat::ReviewsController < ApplicationController
       return redirect_to zakat_review_path(step: 2), alert: t(".incomplete")
     end
 
-    statement = ZakatStatement.record!(user: Current.user, result: result)
+    statement = ZakatStatement.record!(user: Current.user, result: result, due_amount: due_amount)
     redirect_to zakat_statement_path(statement), notice: t(".success")
   rescue ActiveRecord::RecordInvalid
     redirect_to zakat_path, alert: t(".already_finalized")
   end
 
   private
+    # A finite, non-negative number with at most 2 decimals, or nil.
+    def parse_amount(raw)
+      value = BigDecimal(raw.to_s.strip.delete(","))
+      value.finite? && !value.negative? ? value.round(2) : nil
+    rescue ArgumentError, TypeError
+      nil
+    end
+
     def settings_params(account_ids)
       allowed = account_ids.map { |id| { id => %i[purpose metal_grams metal_purity] } }
       params.fetch(:settings, ActionController::Parameters.new).permit(*allowed).to_h.transform_values(&:symbolize_keys)

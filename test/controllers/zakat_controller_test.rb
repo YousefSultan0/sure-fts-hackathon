@@ -62,24 +62,64 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
 
     assert_difference -> { @user.zakat_statements.count }, 1 do
-      post zakat_review_url, params: { metals_held_full_year: "1" }
+      post zakat_review_url
     end
     statement = @user.zakat_statements.last
     assert_redirected_to zakat_statement_path(statement)
   end
 
-  test "finalizing requires confirming metals were held a full year" do
+  # Issue #2: the due-now amount is editable inline on step 3.
+  test "step 3 has no metal-holding checkbox and prefills due now with the estimate" do
+    create_profile
+    expected = ZakatStatement.calculated_due(Zakat::Calculator.new(user: @user).call).round(2)
+
+    get zakat_review_url(step: 3)
+
+    assert_response :success
+    assert_select "input[name=metals_held_full_year]", count: 0
+    assert_select "input[name=due_amount][value=?]", expected.to_s("F")
+  end
+
+  test "finalizing without the checkbox saves the calculated due amount" do
+    create_profile
+    expected = ZakatStatement.calculated_due(Zakat::Calculator.new(user: @user).call)
+
+    assert_difference -> { @user.zakat_statements.count }, 1 do
+      post zakat_review_url, params: { due_amount: expected.round(2).to_s("F") }
+    end
+    statement = @user.zakat_statements.last
+    assert_equal expected.round(2), statement.due_amount.round(2)
+    assert_equal false, statement.details["due_amount_overridden"]
+  end
+
+  test "an edited due amount is saved and the calculated one kept for reference" do
+    create_profile
+    calculated = ZakatStatement.calculated_due(Zakat::Calculator.new(user: @user).call)
+
+    post zakat_review_url, params: { due_amount: "1234.56" }
+
+    statement = @user.zakat_statements.last
+    assert_redirected_to zakat_statement_path(statement)
+    assert_equal BigDecimal("1234.56"), statement.due_amount
+    assert_equal calculated.round(4).to_s, statement.details["calculated_due_amount"]
+    assert_equal true, statement.details["due_amount_overridden"]
+    assert_not statement.provisional?, "a chosen amount is not recalculated later"
+  end
+
+  test "invalid or negative due amounts are rejected" do
     create_profile
 
-    assert_no_difference -> { ZakatStatement.count } do
-      post zakat_review_url
+    [ "-5", "abc", "" ].each do |bad|
+      assert_no_difference -> { ZakatStatement.count }, "accepted #{bad.inspect}" do
+        post zakat_review_url, params: { due_amount: bad }
+      end
+      assert_redirected_to zakat_review_path(step: 3)
     end
-    assert_redirected_to zakat_review_path(step: 3)
   end
 
   test "payments are recorded against a statement" do
     create_profile
-    post zakat_review_url, params: { metals_held_full_year: "1" }
+    post zakat_review_url
     statement = @user.zakat_statements.last
 
     post zakat_statement_payments_url(statement), params: { zakat_payment: { amount: "10", paid_on: Date.current } }
