@@ -25,8 +25,29 @@ class ZakatNotification < ApplicationRecord
     value && Date.iso8601(value)
   end
 
+  # How pressing the alert is, which drives its colour and label:
+  #   critical — zakat is due now
+  #   high     — due within a week, or wealth fell below the nisab
+  #   medium   — due within a month
+  #   positive — good news (the nisab was reached)
+  PRIORITIES = %i[critical high medium positive].freeze
+
+  def priority
+    case kind
+    when "due_now" then :critical
+    when "nisab_lost" then :high
+    when "due_soon" then data["days_left"].to_i <= 7 ? :high : :medium
+    else :positive
+    end
+  end
+
   def urgent?
-    kind.in?(%w[due_now nisab_lost]) || (kind == "due_soon" && data["days_left"].to_i <= 7)
+    priority.in?(%i[critical high])
+  end
+
+  # The most pressing priority among unread alerts, for the bell badge.
+  def self.top_priority(notifications)
+    notifications.reject(&:read?).map(&:priority).min_by { |p| PRIORITIES.index(p) }
   end
 
   def title

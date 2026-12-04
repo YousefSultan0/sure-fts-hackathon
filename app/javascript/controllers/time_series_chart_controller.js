@@ -18,6 +18,14 @@ export default class extends Controller {
     // Params a drag-selected range drops, such as the page of a list it now
     // filters.
     resetParams: { type: Array, default: [] },
+    // Optional threshold drawn as a dashed line, with the area below it
+    // shaded (e.g. the zakat nisab). Only drawn when the attribute is set.
+    reference: Number,
+    referenceLabel: String,
+    // Optional date to mark on the line with a dot and a label (e.g. the day
+    // the nisab was reached). The span from it to the end is tinted.
+    markerDate: String,
+    markerLabel: String,
   };
 
   _d3SvgMemo = null;
@@ -169,7 +177,11 @@ export default class extends Controller {
   }
 
   _drawChart() {
+    if (this.hasReferenceValue) this._drawReferenceZone();
+    if (this.hasMarkerDateValue) this._drawMarkerSpan();
     this._drawTrendline();
+    if (this.hasReferenceValue) this._drawReferenceLine();
+    if (this.hasMarkerDateValue) this._drawMarker();
 
     if (this.useLabelsValue) {
       this._drawXAxisLabels();
@@ -202,6 +214,106 @@ export default class extends Controller {
       // "no change", consistent across light and dark (#2137).
       .attr("stroke-width", this._isFlatSeries ? 1 : this.strokeWidthValue)
       .attr("stroke-opacity", this._isFlatSeries ? 0.4 : 1);
+  }
+
+  // ---- Optional reference threshold and marker ---------------------------
+  _drawReferenceZone() {
+    const y = this._d3YScale(this.referenceValue);
+    const top = Math.max(0, Math.min(this._d3ContainerHeight, y));
+    this._d3Group
+      .append("rect")
+      .attr("x", 0)
+      .attr("y", top)
+      .attr("width", this._d3ContainerWidth)
+      .attr("height", Math.max(0, this._d3ContainerHeight - top))
+      .attr("class", "text-secondary")
+      .style("fill", "currentColor")
+      .style("fill-opacity", 0.08);
+  }
+
+  _drawReferenceLine() {
+    const y = this._d3YScale(this.referenceValue);
+    this._d3Group
+      .append("line")
+      .attr("x1", 0)
+      .attr("x2", this._d3ContainerWidth)
+      .attr("y1", y)
+      .attr("y2", y)
+      .attr("stroke", "var(--color-gray-400)")
+      .attr("stroke-width", 1)
+      .attr("stroke-dasharray", "4, 4");
+
+    if (this.referenceLabelValue) {
+      this._d3Group
+        .append("text")
+        .attr("x", this._d3ContainerWidth - 4)
+        .attr("y", y - 6)
+        .attr("text-anchor", "end")
+        .attr("class", "text-secondary")
+        .style("fill", "currentColor")
+        .style("font-size", "11px")
+        .text(this.referenceLabelValue);
+    }
+  }
+
+  get _markerDatum() {
+    const target = parseLocalDate(this.markerDateValue);
+    if (!target) return null;
+    return this._normalDataPoints.find((d) => d.date >= target) || null;
+  }
+
+  _drawMarkerSpan() {
+    const datum = this._markerDatum;
+    if (!datum) return;
+    const x = this._d3XScale(datum.date);
+    this._d3Group
+      .append("rect")
+      .attr("x", x)
+      .attr("y", 0)
+      .attr("width", Math.max(0, this._d3ContainerWidth - x))
+      .attr("height", this._d3ContainerHeight)
+      .attr("class", "text-success")
+      .style("fill", "currentColor")
+      .style("fill-opacity", 0.05);
+  }
+
+  _drawMarker() {
+    const datum = this._markerDatum;
+    if (!datum) return;
+    const x = this._d3XScale(datum.date);
+    const y = this._d3YScale(this._getDatumValue(datum));
+
+    this._d3Group
+      .append("circle")
+      .attr("cx", x)
+      .attr("cy", y)
+      .attr("r", 9)
+      .attr("class", "text-success")
+      .style("fill", "currentColor")
+      .style("fill-opacity", 0.15);
+    this._d3Group
+      .append("circle")
+      .attr("cx", x)
+      .attr("cy", y)
+      .attr("r", 4.5)
+      .attr("class", "text-success")
+      .style("fill", "currentColor")
+      .attr("stroke", "var(--color-white)")
+      .attr("stroke-width", 2);
+
+    if (this.markerLabelValue) {
+      const nearRight = x > this._d3ContainerWidth * 0.7;
+      this._d3Group
+        .append("text")
+        .attr("x", nearRight ? x - 12 : x + 12)
+        .attr("y", Math.max(12, y - 12))
+        .attr("text-anchor", nearRight ? "end" : "start")
+        .attr("class", "text-primary")
+        .style("fill", "currentColor")
+        .style("font-size", "11px")
+        .style("font-weight", 500)
+        .text(this.markerLabelValue);
+    }
   }
 
   get _isFlatSeries() {
@@ -990,8 +1102,13 @@ export default class extends Controller {
   }
 
   get _d3YScale() {
-    const dataMin = d3.min(this._normalDataPoints, this._getDatumValue);
-    const dataMax = d3.max(this._normalDataPoints, this._getDatumValue);
+    let dataMin = d3.min(this._normalDataPoints, this._getDatumValue);
+    let dataMax = d3.max(this._normalDataPoints, this._getDatumValue);
+    // Keep an optional reference threshold inside the visible range.
+    if (this.hasReferenceValue) {
+      dataMin = Math.min(dataMin, this.referenceValue);
+      dataMax = Math.max(dataMax, this.referenceValue);
+    }
 
     // All values identical: fall back to a fixed pad so the line sits centered.
     if (dataMin === dataMax) {

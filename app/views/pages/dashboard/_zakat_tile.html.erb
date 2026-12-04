@@ -1,13 +1,20 @@
-<%# locals: (summary:, alerts:) %>
+<%# locals: (summary:) %>
 <%# Home dashboard: tells the user their zakat time is coming. Prominent when
     zakat is due, due within 30 days, or there are unread alerts; a quiet
     one-line status otherwise. %>
-<% urgent = summary.state == "complete" || summary.due_soon?(30) || alerts.any? %>
-<% warn = summary.state == "complete" || summary.due_soon?(30) %>
-<% icon_classes = warn ? "bg-warning/10 text-warning" : "bg-success/10 text-success" %>
-<% bar_classes = warn ? "bg-warning" : "bg-success" %>
+<% urgent = summary.state == "complete" || summary.due_soon?(30) %>
+<%# Same priority colours as notifications: red when due, orange within a
+    week, amber within a month, green otherwise. %>
+<% level = if summary.state == "complete" then :critical
+           elsif summary.due_soon?(7) then :high
+           elsif summary.due_soon?(30) then :medium
+           else :positive
+           end %>
+<% style = zakat_notification_style(level) %>
+<% icon_classes = style[:icon] %>
+<% bar_classes = style[:dot] %>
 
-<%= link_to zakat_path, class: "group block mb-6 rounded-xl shadow-border-xs bg-container hover:bg-surface-hover transition-colors #{"ring-1 ring-warning/40" if urgent}" do %>
+<%= link_to zakat_path, class: "group block mb-6 rounded-xl shadow-border-xs bg-container hover:bg-surface-hover transition-colors #{"ring-1 #{level == :critical ? "ring-red-500/40" : level == :high ? "ring-orange-500/40" : "ring-warning/40"}" if urgent}" do %>
   <div class="flex flex-wrap items-center gap-4 px-5 py-4">
     <span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 <%= icon_classes %>">
       <%= icon("hand-coins", size: "md", color: "current") %>
@@ -17,20 +24,15 @@
       <p class="flex items-center gap-2 text-sm font-medium text-primary">
         <%= t("pages.dashboard.zakat_tile.title") %>
         <% if summary.state == "complete" %>
-          <%= render DS::Pill.new(label: t("pages.dashboard.zakat_tile.due_now_pill"), tone: :amber) %>
+          <%= render DS::Pill.new(label: t("pages.dashboard.zakat_tile.due_now_pill"), tone: :red) %>
         <% elsif summary.state == "running" %>
           <%= render DS::Pill.new(label: t("pages.dashboard.zakat_tile.days_left", count: summary.days_left), tone: summary.due_soon?(30) ? :amber : :green) %>
         <% else %>
           <%= render DS::Pill.new(label: t("pages.dashboard.zakat_tile.below_pill"), tone: :gray) %>
         <% end %>
-        <% if alerts.any? %>
-          <span class="inline-flex items-center gap-1 text-xs text-warning"><%= icon("bell", size: "xs", color: "current") %><%= alerts.size %></span>
-        <% end %>
       </p>
       <p class="text-xs text-secondary mt-0.5 truncate">
-        <% if alerts.any? %>
-          <%= alerts.first.title %>
-        <% elsif summary.state == "complete" %>
+        <% if summary.state == "complete" %>
           <%= t("pages.dashboard.zakat_tile.due_now") %>
         <% elsif summary.state == "running" %>
           <%= t("pages.dashboard.zakat_tile.running", date: zakat_hijri(summary.completes_on)) %>

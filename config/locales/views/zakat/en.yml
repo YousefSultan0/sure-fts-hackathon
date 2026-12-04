@@ -115,6 +115,7 @@ en:
         other: "%{count} accounts"
       grams: "%{grams} g"
       needs_review: Needs a purpose
+      left_out: Left out
       missing_rate: No exchange rate
       counted: "counted: %{amount}"
       pure_grams: "%{grams} g pure"
@@ -131,6 +132,8 @@ en:
       reached: Reached nisab
       above_since: Above nisab since
       band_hint: The shaded band is the year being counted.
+      summary: "From %{start} to %{finish}. Hover the chart for any day's value."
+      nisab_label: "Nisab %{amount}"
       days_held: days held above nisab
       below_nisab: below nisab
       year_band: "Zakat year · %{days} days"
@@ -139,6 +142,15 @@ en:
       range: "%{from} – %{to}"
       empty: Not enough balance history yet to draw the year.
     summary:
+      left_to_pay: Left to pay
+      paid_of: "%{paid} paid of %{total}"
+      paid_early_note: "You paid early. Until %{date} this updates with your balances and the gold and silver price, so it may go up or down."
+      overpaid: "You've paid %{amount} more than this year's zakat. The extra counts as voluntary charity (sadaqah)."
+      record_payment: Record a payment
+      payment_amount: "Amount (%{currency})"
+      payment_date: Paid on
+      payment_note: Note (optional)
+      save_payment: Save payment
       to_pay: Zakat to pay
       estimated: Estimated zakat
       due_now: Due now
@@ -147,6 +159,7 @@ en:
         complete: Due now
         running: "Due %{date}"
         below_nisab: Below nisab
+        paid: Paid in full
       finalize: Review & finalize
       review: Review accounts
       view_statement: View this year
@@ -160,6 +173,9 @@ en:
       since: "Since %{date}"
       set_start: Set when you reached the nisab
     help:
+      left_to_pay: >-
+        This year's zakat at today's values, minus what you've already paid. Payments made early count, and if your
+        wealth or the gold price changes before the due date, this updates.
       to_pay: >-
         2.5% of your zakatable wealth. It includes money received this year, which you can pay early so everything
         is settled on one date.
@@ -169,6 +185,9 @@ en:
         rest (ta'jil) is permitted and keeps one zakat date.
       wealth: Cash, investments, crypto, money owed to you and goods for sale. Your home, car and worn jewelry are not counted.
       nisab: "The minimum wealth on which zakat is due: the value of %{grams} g of pure %{metal}."
+      prices: "Gold %{gold}/g, silver %{silver}/g."
+      prices_live: "Live market prices from %{date}."
+      prices_manual: "Using the price you entered in settings."
       year: >-
         Zakat is due once your wealth has stayed above the nisab for a full lunar year (354 days). In the Shafi'i
         school, falling below the nisab restarts the year.
@@ -186,6 +205,7 @@ en:
         year: "%{year} AH"
         paid: Paid
         remaining: "%{amount} left"
+        provisional: Provisional
     setups:
       edit:
         title: Zakat settings
@@ -203,12 +223,22 @@ en:
             gold: Gold (85 g)
         currency:
           label: Currency for zakat
+        live:
+          title: Live gold and silver prices
+          help: >-
+            Updated every day from free, open sources: the daily exchange-api by Fawaz Ahmed (CC0 data, also used for
+            past dates so your zakat year is drawn with the price of each day) and gold-api.com for today's spot price.
+          as_of: "Per gram of pure metal, as of %{date}."
+          none: No market price stored yet. Refresh, or enter a price below.
+          gold: Gold (24k)
+          silver: Silver (999)
+          refresh: Refresh prices
+          sources: "Sources: fawazahmed0/exchange-api (daily, CC0) and gold-api.com (live spot). A price you enter below overrides them."
         gold_price:
           label: Gold price per gram (optional)
         silver_price:
           label: Silver price per gram (optional)
-        prices_hint: >-
-          Price of one gram of pure metal in your zakat currency. Leave blank to use stored market prices (XAU/XAG).
+        prices_hint: Only if you want to override the live price. Leave blank to use live market prices.
         hawl_start:
           label: When did your money first reach the nisab? (optional)
           hint: Only needed if Sure has less than a lunar year of balance history.
@@ -219,6 +249,8 @@ en:
         submit: Save settings
       update:
         success: Zakat settings saved.
+        prices_refreshed: Gold and silver prices updated.
+        prices_failed: Couldn't reach the price services. The last stored prices are still used.
     reviews:
       back: Back
       show:
@@ -243,18 +275,19 @@ en:
       step_3:
         title: "Finalize %{year} AH"
         due: Due now
+        due_help: "Calculated: %{amount}. You can change it before finalizing; the calculated figure is kept for reference."
+        due_hint: Click to adjust the amount you'll pay.
         advance: Recommended in advance
         purification: Interest to give away
         hawl_not_complete: "Your zakat year completes on %{date}. You can still finalize now to pay early."
         already_finalized: "You have already finalized %{year} AH."
         view_statement: View statement
-        confirm: I have held the gold and silver listed here for a full lunar year.
         submit: Finalize this year
       update:
         invalid: "Some purposes could not be saved: %{accounts}."
       create:
         success: This year's zakat is finalized. Record your payments below.
-        confirm_required: Please confirm that your gold and silver were held for a full lunar year.
+        invalid_amount: Enter a valid amount of zero or more.
         incomplete: Some prices are missing. Add them in zakat settings before finalizing.
         already_finalized: This Hijri year is already finalized.
     statements:
@@ -262,6 +295,14 @@ en:
         title: "Zakat for %{year} AH"
         subtitle: "Finalized on %{date} · %{madhhab}"
         to_pay: To pay
+        to_pay_estimated: To pay (estimated)
+        at_finalizing: "%{amount} when you finalized. It follows your balances until the due date."
+        paid_early: Paid early
+        provisional:
+          title: Finalized early
+          body: "Your zakat year completes on %{date}. Until then the amount follows your balances and the gold and silver price, so it can go up or down. On that day it is recalculated and locked; any payments you made count toward it."
+        settled: "Recalculated and locked on %{date}, with that day's balances and prices. Early payments are counted."
+        overpaid: "You've paid %{amount} more than this year's zakat. The extra counts as voluntary charity (sadaqah)."
         due_and_advance: "%{due} due, %{advance} in advance"
         paid: Paid
         remaining: "%{amount} remaining"
@@ -283,7 +324,16 @@ en:
     notifications:
       title: Zakat alerts
       dismiss: Dismiss
-      dismiss_all: Dismiss all
+      dismiss_all: Mark all as read
+      empty: You're all caught up.
+      priorities:
+        critical: Due now
+        high: Due soon
+        action: Action needed
+        medium: Upcoming
+        positive: Good news
+      open_zakat: Open zakat
+      ago: "%{time} ago"
       kinds:
         nisab_reached:
           title: You reached the nisab
@@ -305,6 +355,7 @@ en:
     payments:
       create:
         success: Payment recorded.
+        no_year: Your wealth is below the nisab, so there's no zakat year to pay toward yet.
       destroy:
         success: Payment removed.
   zakat_mailer:

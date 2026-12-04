@@ -61,7 +61,7 @@
   <%= render "shared/exchange_rate_notes", family: Current.family, classes: "mb-4" %>
 
   <% if @zakat_summary %>
-    <%= render "pages/dashboard/zakat_tile", summary: @zakat_summary, alerts: @zakat_alerts %>
+    <%= render "pages/dashboard/zakat_tile", summary: @zakat_summary %>
   <% end %>
 
   <% if accessible_accounts.any? %>

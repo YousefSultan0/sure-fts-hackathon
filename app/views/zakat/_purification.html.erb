@@ -2,7 +2,7 @@
 <%# Interest is not zakat: it is given away in full, so it is shown apart. %>
 <% purification = result.purification %>
 <% if purification[:total].positive? %>
-  <%= render DS::Card.new do %>
+  <%= render DS::Card.new(data: { zakat_reveal_target: "card" }) do %>
     <div class="flex items-center gap-1.5">
       <h2 class="text-sm font-medium text-primary"><%= t("zakat.purification.title") %></h2>
       <%= zakat_help(t("zakat.purification.body")) %>

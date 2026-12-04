@@ -59,7 +59,6 @@ class PagesController < ApplicationController
     @just_shown_section = params[:shown_section]
 
     @zakat_summary = zakat_summary
-    @zakat_alerts = @zakat_summary ? Current.user.zakat_notifications.unread.recent.limit(3).to_a : []
 
     @breadcrumbs = [ [ t("breadcrumbs.home"), root_path ], [ t("breadcrumbs.dashboard"), nil ] ]
   end

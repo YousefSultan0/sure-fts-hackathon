@@ -7,10 +7,10 @@ class Zakat::AccountSettingsController < ApplicationController
     account = Current.user.family.accounts.where(owner_id: Current.user.id).find(params[:id])
     setting = account.zakat_setting || account.build_zakat_setting
 
-    if setting.update(purpose: params.require(:purpose))
-      redirect_to zakat_path(anchor: "what-counts"), notice: t(".success", name: account.name)
-    else
-      redirect_to zakat_path(anchor: "what-counts"), alert: setting.errors.full_messages.to_sentence
-    end
+    setting.update(purpose: params.require(:purpose))
+    # The form sits inside the "zakat_results" Turbo Frame, so following this
+    # redirect only swaps that frame: no full reload, scroll stays put, and
+    # the group being edited stays open.
+    redirect_to zakat_path(open: params[:open].presence), status: :see_other
   end
 end
