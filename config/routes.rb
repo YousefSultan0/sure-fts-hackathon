@@ -501,6 +501,21 @@ Rails.application.routes.draw do
   # Hub page fronting budgets + goals under a single "Plan" nav entry.
   resource :plan, only: :show
 
+  # Zakat (preview): live dashboard, one-time setup, yearly review wizard,
+  # finalized statements and their payments.
+  resource :zakat, only: :show, controller: "zakat"
+  namespace :zakat do
+    resource :setup, only: %i[edit update]
+    resource :review, only: %i[show update create]
+    resources :accounts, only: :update, controller: "account_settings"
+    resources :notifications, only: :update do
+      patch :read_all, on: :collection
+    end
+    resources :statements, only: :show do
+      resources :payments, only: %i[create destroy]
+    end
+  end
+
   # Family-wide investment hub, built on the Reports section framework.
   resource :portfolio, only: :show do
     patch :update_preferences

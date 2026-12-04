@@ -37,3 +37,13 @@ en:
       pending_marker: pending
       runway: "%{months} mo runway · %{pace}/mo"
       all_goals: All goals
+    zakat_card:
+      title: Zakat
+      empty_body: Work out your zakat from your balances, and track your zakat year (hawl) as it goes.
+      set_up: Set up zakat
+      unavailable: The zakat summary could not be calculated right now.
+      open: Open zakat
+      review: Yearly review
+      due_now: Your zakat year is complete. This is due now.
+      estimate: "Estimate at today's value, due %{date}."
+      below_nisab: Below the nisab, so nothing is due yet.

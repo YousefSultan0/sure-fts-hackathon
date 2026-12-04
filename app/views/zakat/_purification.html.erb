@@ -1,0 +1,21 @@
+<%# locals: (result:) %>
+<%# Interest is not zakat: it is given away in full, so it is shown apart. %>
+<% purification = result.purification %>
+<% if purification[:total].positive? %>
+  <%= render DS::Card.new do %>
+    <div class="flex items-center gap-1.5">
+      <h2 class="text-sm font-medium text-primary"><%= t("zakat.purification.title") %></h2>
+      <%= zakat_help(t("zakat.purification.body")) %>
+      <span class="ml-auto text-sm font-medium tabular-nums privacy-sensitive"><%= zakat_money(purification[:total], result.currency) %></span>
+    </div>
+    <ul class="divide-y divide-primary mt-2">
+      <% purification[:entries].first(5).each do |row| %>
+        <li class="py-1.5 flex items-center gap-2 text-xs">
+          <span class="text-subdued w-20 shrink-0"><%= l(row[:entry].date, format: :short) %></span>
+          <span class="text-primary truncate"><%= row[:entry].name %></span>
+          <span class="ml-auto tabular-nums privacy-sensitive"><%= zakat_money(row[:amount], result.currency) %></span>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+<% end %>

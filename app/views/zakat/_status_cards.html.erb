@@ -1,0 +1,89 @@
+<%# locals: (result:, show_cta: false, current_statement: nil) %>
+<%# Summary, in order of importance: the amount to pay, then the three facts
+    behind it (wealth, nisab, zakat year). Explanations sit behind "?". %>
+<% hawl = result.hawl %>
+<% total = hawl.complete? ? result.total_due + result.total_advance : result.money_estimate + result.total_due %>
+
+<%= render DS::Card.new(class: "!p-6") do %>
+  <div class="flex flex-wrap items-end gap-6">
+    <div class="min-w-0">
+      <p class="flex items-center gap-1.5 text-sm text-secondary">
+        <%= hawl.complete? ? t("zakat.summary.to_pay") : t("zakat.summary.estimated") %>
+        <%= zakat_help(hawl.complete? ? t("zakat.help.to_pay") : t("zakat.help.estimated")) %>
+      </p>
+      <p class="text-5xl font-semibold tracking-tight text-primary tabular-nums privacy-sensitive mt-1">
+        <%= zakat_money(total, result.currency) %>
+      </p>
+
+      <% if hawl.complete? && result.total_advance.positive? %>
+        <div class="flex flex-wrap gap-x-5 gap-y-1 mt-3 text-sm">
+          <span class="inline-flex items-center gap-1.5 text-secondary">
+            <%= t("zakat.summary.due_now") %>
+            <span class="font-medium text-primary tabular-nums privacy-sensitive"><%= zakat_money(result.total_due, result.currency) %></span>
+          </span>
+          <span class="inline-flex items-center gap-1.5 text-secondary">
+            <%= t("zakat.summary.pay_early") %>
+            <span class="font-medium text-primary tabular-nums privacy-sensitive"><%= zakat_money(result.total_advance, result.currency) %></span>
+            <%= zakat_help(t("zakat.help.pay_early")) %>
+          </span>
+        </div>
+      <% end %>
+    </div>
+
+    <div class="ml-auto flex flex-col items-start @3xl:items-end gap-2">
+      <% if hawl.complete? %>
+        <%= render DS::Pill.new(label: t("zakat.summary.state.complete"), tone: :green, size: :md) %>
+      <% elsif hawl.running? %>
+        <%= render DS::Pill.new(label: t("zakat.summary.state.running", date: zakat_hijri(hawl.completes_on)), tone: :amber, size: :md) %>
+      <% else %>
+        <%= render DS::Pill.new(label: t("zakat.summary.state.below_nisab"), tone: :gray, size: :md) %>
+      <% end %>
+      <% if show_cta %>
+        <% if current_statement %>
+          <%= render DS::Link.new(text: t("zakat.summary.view_statement"), variant: "outline", size: "sm", href: zakat_statement_path(current_statement)) %>
+        <% else %>
+          <%= render DS::Link.new(text: hawl.complete? ? t("zakat.summary.finalize") : t("zakat.summary.review"),
+                                  variant: hawl.complete? ? "primary" : "outline", size: "sm", href: zakat_review_path(step: 1)) %>
+        <% end %>
+      <% end %>
+    </div>
+  </div>
+<% end %>
+
+<div class="grid grid-cols-1 @2xl:grid-cols-3 gap-4">
+  <%= render DS::Card.new(class: "!p-4") do %>
+    <p class="flex items-center gap-1.5 text-xs text-secondary"><%= t("zakat.summary.wealth") %> <%= zakat_help(t("zakat.help.wealth")) %></p>
+    <p class="text-xl font-medium text-primary tabular-nums privacy-sensitive mt-1"><%= zakat_money(result.money_value, result.currency) %></p>
+  <% end %>
+
+  <%= render DS::Card.new(class: "!p-4") do %>
+    <p class="flex items-center gap-1.5 text-xs text-secondary">
+      <%= t("zakat.summary.nisab", metal: t("zakat.metals.#{result.nisab_basis}")) %>
+      <%= zakat_help(t("zakat.help.nisab", grams: result.nisab_grams.to_i, metal: t("zakat.metals.#{result.nisab_basis}"))) %>
+    </p>
+    <div class="flex items-center gap-2 mt-1">
+      <p class="text-xl font-medium text-primary tabular-nums"><%= result.nisab_amount ? zakat_money(result.nisab_amount, result.currency) : "—" %></p>
+      <% if result.nisab_amount %>
+        <%= render DS::Pill.new(label: result.money_meets_nisab? ? t("zakat.summary.above") : t("zakat.summary.below"), tone: result.money_meets_nisab? ? :green : :gray) %>
+      <% end %>
+    </div>
+  <% end %>
+
+  <%= render DS::Card.new(class: "!p-4") do %>
+    <p class="flex items-center gap-1.5 text-xs text-secondary"><%= t("zakat.summary.year") %> <%= zakat_help(t("zakat.help.year")) %></p>
+    <div class="flex items-center gap-3 mt-1">
+      <%= render DS::ProgressRing.new(percent: zakat_hawl_percent(hawl, result.as_of, result.hawl_days), tone: zakat_hawl_tone(hawl), size: 36, stroke_width: 4, show_percent: false) %>
+      <div class="min-w-0">
+        <p class="text-sm font-medium text-primary">
+          <%= hawl.started_on ? t("zakat.summary.day_of", day: [ hawl.days_elapsed(result.as_of), result.hawl_days ].min, total: result.hawl_days) : t("zakat.summary.not_started") %>
+        </p>
+        <% if hawl.started_on %>
+          <p class="text-xs text-subdued"><%= t("zakat.summary.since", date: zakat_hijri(hawl.started_on)) %></p>
+        <% end %>
+      </div>
+    </div>
+    <% if hawl.history_incomplete %>
+      <p class="text-xs text-subdued mt-2"><%= link_to t("zakat.summary.set_start"), edit_zakat_setup_path, class: "text-link underline" %></p>
+    <% end %>
+  <% end %>
+</div>

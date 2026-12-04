@@ -1,0 +1,52 @@
+<%# The always-on zakat dashboard (flow 2). Ordered by importance: amount to
+    pay → the facts behind it → the year chart → what counts → interest →
+    past years. %>
+<div class="@container space-y-4 pb-6 lg:pb-12">
+  <header class="flex flex-wrap items-center gap-2">
+    <h1 class="text-2xl font-semibold text-primary"><%= t(".title") %></h1>
+    <%= render DS::Pill.new(label: t("zakat.madhhabs.#{@result.madhhab}"), tone: :green, size: :md) %>
+    <%= render DS::Pill.new(label: t("shared.preview"), size: :md) %>
+    <div class="ml-auto flex items-center gap-2">
+      <%= render DS::Link.new(text: t(".settings"), variant: "ghost", size: "sm", icon: "settings", href: edit_zakat_setup_path) %>
+      <%= render DS::Link.new(text: t(".start_review"), variant: "outline", size: "sm", icon: "list-checks", href: zakat_review_path(step: 1)) %>
+    </div>
+  </header>
+
+  <%= render "zakat/alerts", notifications: @notifications %>
+
+  <% if @result.incomplete? %>
+    <%= render DS::Alert.new(variant: :warning, message: t(".incomplete")) %>
+  <% end %>
+  <% if @result.needs_review_count.positive? %>
+    <%= render DS::Alert.new(variant: :info, message: t(".needs_review", count: @result.needs_review_count)) %>
+  <% end %>
+
+  <%= render "zakat/status_cards", result: @result, show_cta: true, current_statement: @current_statement %>
+
+  <%= render DS::Card.new do %>
+    <%= render "zakat/hawl_chart", result: @result %>
+  <% end %>
+
+  <%= render "zakat/breakdown", result: @result %>
+  <%= render "zakat/purification", result: @result %>
+
+  <% if @statements.any? %>
+    <%= render DS::Card.new do %>
+      <h2 class="text-sm font-medium text-primary mb-2"><%= t(".statements.title") %></h2>
+      <ul class="divide-y divide-primary">
+        <% @statements.each do |statement| %>
+          <li class="py-2 flex flex-wrap items-center gap-2 text-sm">
+            <%= link_to t(".statements.year", year: statement.hijri_year), zakat_statement_path(statement), class: "font-medium text-primary hover:underline" %>
+            <span class="ml-auto tabular-nums privacy-sensitive"><%= zakat_money(statement.total_to_pay, statement.currency) %></span>
+            <%= render DS::Pill.new(
+              label: statement.paid_in_full? ? t(".statements.paid") : t(".statements.remaining", amount: zakat_money(statement.remaining_amount, statement.currency)),
+              tone: statement.paid_in_full? ? :green : :amber
+            ) %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  <% end %>
+
+  <p class="text-xs text-subdued"><%= t("zakat.shared.disclaimer") %></p>
+</div>

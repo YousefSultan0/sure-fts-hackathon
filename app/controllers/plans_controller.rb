@@ -24,10 +24,24 @@ class PlansController < ApplicationController
                                      .visible
                                      .count
 
+    @zakat_profile = Current.user.zakat_profile
+    @zakat_result = zakat_summary(@zakat_profile)
+
     @breadcrumbs = [ [ t("breadcrumbs.home"), root_path ], [ t("breadcrumbs.plan"), nil ] ]
   end
 
   private
+    # The zakat card is a summary: a failure there must not take the rest of
+    # the Plan hub down, so it degrades to a link to the dashboard.
+    def zakat_summary(profile)
+      return nil unless profile
+
+      Zakat::Calculator.new(user: Current.user, profile: profile).call
+    rescue StandardError => e
+      Rails.logger.error("[Plan] zakat summary failed: #{e.class}: #{e.message}")
+      nil
+    end
+
     def redirect_to_budgets_unless_preview
       redirect_to budgets_path unless preview_features_enabled?
     end

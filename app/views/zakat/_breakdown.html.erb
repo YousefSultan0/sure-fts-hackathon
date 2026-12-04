@@ -1,0 +1,123 @@
+<%# locals: (result:, editable: true) %>
+<%# "What counts": a headline with the composition of the user's assets,
+    then one collapsible row per pool. Each account can switch purpose in
+    place (editable), which saves and recalculates. %>
+<% pools = %i[money gold silver exempt excluded liability].select { |pool| result.items_in(pool).any? } %>
+<% asset_pools = pools - [ :liability ] %>
+<% assets_total = result.assets_total %>
+
+<%= render DS::Card.new(id: "what-counts", class: "!p-0 overflow-hidden") do %>
+  <div class="p-5 pb-4">
+    <div class="flex flex-wrap items-end justify-between gap-2">
+      <div>
+        <p class="flex items-center gap-1.5 text-sm text-secondary"><%= t("zakat.breakdown.counts") %> <%= zakat_help(t("zakat.help.wealth")) %></p>
+        <p class="text-3xl font-semibold tracking-tight text-primary tabular-nums privacy-sensitive mt-0.5"><%= zakat_money(result.counted_total, result.currency) %></p>
+      </div>
+      <p class="text-sm text-secondary">
+        <%= t("zakat.breakdown.of_assets_html", total: tag.span(zakat_money(assets_total, result.currency), class: "text-primary font-medium tabular-nums privacy-sensitive")) %>
+      </p>
+    </div>
+
+    <% if assets_total.positive? %>
+      <div class="flex h-3 gap-[3px] rounded-full overflow-hidden mt-4" role="img" aria-label="<%= t("zakat.breakdown.composition") %>">
+        <% asset_pools.each do |pool| %>
+          <% share = (result.pool_value(pool) / assets_total * 100).to_f %>
+          <% next if share <= 0 %>
+          <span class="block h-full rounded-[3px]" style="width: <%= [ share, 1.5 ].max.round(2) %>%; background: <%= zakat_pool_color(pool) %>;" title="<%= t("zakat.pools.#{pool}.title") %>"></span>
+        <% end %>
+      </div>
+      <div class="flex flex-wrap gap-x-5 gap-y-1 mt-3 text-xs text-secondary">
+        <% asset_pools.each do |pool| %>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-sm inline-block" style="background: <%= zakat_pool_color(pool) %>;"></span>
+            <%= t("zakat.pools.#{pool}.title") %>
+            <span class="text-primary tabular-nums privacy-sensitive"><%= zakat_money(result.pool_value(pool), result.currency) %></span>
+          </span>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+
+  <%# One column grid shared by category headers and account rows, so every
+      column lines up left to right: account | type | purpose | value | chevron.
+      %>
+  <%# The column template is an inline style so the rows never depend on a
+      generated utility class being present in the stylesheet. %>
+  <% row_style = "display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 7rem) minmax(0, 11rem) minmax(0, 10rem) 1rem; column-gap: 1rem; align-items: center;" %>
+  <div class="@container border-t border-primary">
+    <div style="<%= row_style %>" class="px-5 py-2 text-[11px] font-medium uppercase tracking-wide text-subdued border-b border-primary">
+      <span class="pl-12"><%= t("zakat.breakdown.columns.account") %></span>
+      <span class="block"><%= t("zakat.breakdown.columns.type") %></span>
+      <span><%= t("zakat.breakdown.columns.purpose") %></span>
+      <span><%= t("zakat.breakdown.columns.value") %></span>
+      <span></span>
+    </div>
+
+    <% pools.each_with_index do |pool, index| %>
+      <% items = result.items_in(pool) %>
+      <details class="group border-b border-primary last:border-b-0" <%= "open" if index.zero? %>>
+        <summary style="<%= row_style %>" class="list-none [&::-webkit-details-marker]:hidden px-5 py-3 cursor-pointer hover:bg-surface-hover">
+          <span class="flex items-center gap-3 min-w-0">
+            <span class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style="background: color-mix(in srgb, <%= zakat_pool_color(pool) %> 14%, transparent); color: <%= zakat_pool_color(pool) %>;">
+              <%= icon(zakat_pool_icon(pool), size: "sm", color: "current") %>
+            </span>
+            <span class="flex items-center gap-1.5 min-w-0 text-sm font-medium text-primary whitespace-nowrap">
+              <span class="truncate"><%= t("zakat.pools.#{pool}.title") %></span>
+              <span class="text-xs font-normal text-subdued"><%= items.size %></span>
+              <%= zakat_help(t("zakat.pools.#{pool}.rule")) %>
+            </span>
+          </span>
+          <span class="block"></span>
+          <span><%= render DS::Pill.new(label: t("zakat.pools.#{pool}.status"), tone: zakat_pool_tone(pool)) %></span>
+          <span class="text-sm font-medium tabular-nums whitespace-nowrap privacy-sensitive"><%= zakat_pool_total_label(result, pool) %></span>
+          <span class="text-subdued transition-transform group-open:rotate-90"><%= icon("chevron-right", size: "sm", color: "current") %></span>
+        </summary>
+
+        <ul class="pb-2">
+          <% items.each do |item| %>
+            <% account = item[:account] %>
+            <% options = zakat_purpose_options(account) %>
+            <li style="<%= row_style %>" class="px-5 py-2 hover:bg-surface-hover">
+              <span class="pl-12 min-w-0 flex items-center gap-2 text-sm text-primary whitespace-nowrap">
+                <span class="truncate"><%= account.name %></span>
+                <% if item[:needs_review] %>
+                  <%= render DS::Pill.new(label: t("zakat.breakdown.needs_review"), tone: :amber) %>
+                <% end %>
+              </span>
+
+              <span class="block text-xs text-subdued truncate"><%= account.accountable_type.constantize.singular_display_name %></span>
+
+              <span class="min-w-0">
+                <% if editable && options.size > 1 %>
+                  <%= form_with url: zakat_account_path(account), method: :patch, data: { controller: "auto-submit-form", turbo_frame: "_top" } do %>
+                    <%= select_tag :purpose, options_for_select(options, item[:purpose]),
+                                   class: "w-full text-xs rounded-md border border-secondary bg-container pl-2 pr-7 py-1 text-secondary hover:text-primary cursor-pointer truncate",
+                                   "aria-label": t("zakat.reviews.step_1.purpose_for", name: account.name),
+                                   data: { "auto-submit-form-target": "auto", autosubmit_trigger_event: "change" } %>
+                  <% end %>
+                <% else %>
+                  <span class="block text-xs text-subdued truncate"><%= zakat_purpose_label(item[:purpose]) %></span>
+                <% end %>
+              </span>
+
+              <span class="flex items-baseline gap-1.5 text-sm tabular-nums whitespace-nowrap privacy-sensitive <%= "text-subdued" if pool.in?(%i[exempt excluded]) %>">
+                <% if item[:missing_rate] %>
+                  <span class="text-warning text-xs"><%= t("zakat.breakdown.missing_rate") %></span>
+                <% elsif item[:grams] && pool.in?(%i[gold silver]) %>
+                  <span><%= t("zakat.breakdown.grams", grams: number_with_precision(item[:grams], precision: 1, strip_insignificant_zeros: true)) %></span>
+                  <span class="text-xs text-subdued truncate"><%= zakat_money(item[:value], result.currency) %></span>
+                <% else %>
+                  <span><%= zakat_money(item[:value], result.currency) %></span>
+                  <% if item[:counted_value] && item[:counted_value] != item[:value] %>
+                    <span class="text-xs text-subdued truncate" title="<%= t("zakat.breakdown.counted", amount: zakat_money(item[:counted_value], result.currency)) %>">→ <%= zakat_money(item[:counted_value], result.currency) %></span>
+                  <% end %>
+                <% end %>
+              </span>
+              <span></span>
+            </li>
+          <% end %>
+        </ul>
+      </details>
+    <% end %>
+  </div>
+<% end %>

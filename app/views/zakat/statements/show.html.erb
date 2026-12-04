@@ -1,0 +1,76 @@
+<% details = @statement.details %>
+<div class="@container space-y-6 pb-6 lg:pb-12">
+  <header>
+    <h1 class="text-2xl font-semibold text-primary"><%= t(".title", year: @statement.hijri_year) %></h1>
+    <p class="text-sm text-secondary mt-1"><%= t(".subtitle", date: zakat_hijri_with_gregorian(@statement.zakat_date), madhhab: t("zakat.madhhabs.#{@statement.madhhab}")) %></p>
+  </header>
+
+  <div class="grid grid-cols-1 @3xl:grid-cols-3 gap-4">
+    <%= render DS::Card.new do %>
+      <p class="text-xs text-subdued"><%= t(".to_pay") %></p>
+      <p class="text-2xl font-medium text-primary tabular-nums privacy-sensitive"><%= zakat_money(@statement.total_to_pay, @statement.currency) %></p>
+      <p class="text-xs text-secondary mt-1"><%= t(".due_and_advance", due: zakat_money(@statement.due_amount, @statement.currency), advance: zakat_money(@statement.advance_amount, @statement.currency)) %></p>
+    <% end %>
+    <%= render DS::Card.new do %>
+      <p class="text-xs text-subdued"><%= t(".paid") %></p>
+      <p class="text-2xl font-medium text-primary tabular-nums privacy-sensitive"><%= zakat_money(@statement.paid_amount, @statement.currency) %></p>
+      <p class="text-xs text-secondary mt-1"><%= t(".remaining", amount: zakat_money(@statement.remaining_amount, @statement.currency)) %></p>
+    <% end %>
+    <%= render DS::Card.new do %>
+      <p class="text-xs text-subdued"><%= t(".purification") %></p>
+      <p class="text-2xl font-medium text-primary tabular-nums privacy-sensitive"><%= zakat_money(@statement.purification_amount, @statement.currency) %></p>
+      <p class="text-xs text-secondary mt-1"><%= t(".purification_hint") %></p>
+    <% end %>
+  </div>
+
+  <%= render DS::Card.new do %>
+    <h2 class="text-sm font-medium text-primary mb-3"><%= t(".payments") %></h2>
+    <% if @payments.any? %>
+      <ul class="divide-y divide-primary mb-4">
+        <% @payments.each do |payment| %>
+          <li class="py-2 flex items-center gap-2 text-sm">
+            <span class="text-secondary"><%= l(payment.paid_on, format: :long) %></span>
+            <span class="text-primary truncate"><%= payment.note %></span>
+            <span class="ml-auto tabular-nums privacy-sensitive"><%= zakat_money(payment.amount, @statement.currency) %></span>
+            <%= button_to t(".delete_payment"), zakat_statement_payment_path(@statement, payment), method: :delete,
+                          class: "text-xs text-destructive hover:underline", form: { data: { turbo_confirm: t(".delete_confirm") } } %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+
+    <%= styled_form_with model: @payment, url: zakat_statement_payments_path(@statement), class: "grid grid-cols-1 sm:grid-cols-3 gap-3 items-end" do |f| %>
+      <%= f.number_field :amount, step: "0.01", min: 0.01, required: true, label: t(".amount", currency: @statement.currency) %>
+      <%= f.date_field :paid_on, required: true, label: t(".paid_on") %>
+      <%= f.text_field :note, label: t(".note") %>
+      <div class="sm:col-span-3">
+        <%= f.submit t(".add_payment") %>
+      </div>
+    <% end %>
+  <% end %>
+
+  <%= render DS::Card.new do %>
+    <h2 class="text-sm font-medium text-primary mb-3"><%= t(".snapshot") %></h2>
+    <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-sm mb-4">
+      <dt class="text-subdued"><%= t(".nisab") %></dt>
+      <dd class="tabular-nums"><%= details["nisab_amount"] ? zakat_money(details["nisab_amount"].to_d, @statement.currency) : "—" %> (<%= details["nisab_grams"].to_d.to_i %> g <%= t("zakat.metals.#{details['nisab_basis']}") %>)</dd>
+      <dt class="text-subdued"><%= t(".gold_price") %></dt>
+      <dd class="tabular-nums"><%= details.dig("prices", "gold_per_gram").presence ? zakat_money(details.dig("prices", "gold_per_gram").to_d, @statement.currency) : "—" %></dd>
+      <dt class="text-subdued"><%= t(".silver_price") %></dt>
+      <dd class="tabular-nums"><%= details.dig("prices", "silver_per_gram").presence ? zakat_money(details.dig("prices", "silver_per_gram").to_d, @statement.currency) : "—" %></dd>
+      <dt class="text-subdued"><%= t(".hawl") %></dt>
+      <dd><%= details.dig("hawl", "started_on") ? zakat_hijri(Date.iso8601(details.dig("hawl", "started_on"))) : "—" %></dd>
+    </dl>
+    <ul class="divide-y divide-primary">
+      <% Array(details["line_items"]).each do |item| %>
+        <li class="py-1.5 flex items-center gap-2 text-sm">
+          <span class="text-primary truncate"><%= item["name"] %></span>
+          <%= render DS::Pill.new(label: zakat_purpose_label(item["purpose"]), tone: :gray) %>
+          <span class="ml-auto tabular-nums privacy-sensitive"><%= item["value"] ? zakat_money(item["value"].to_d, @statement.currency) : "—" %></span>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+
+  <%= render DS::Link.new(text: t(".back"), variant: "outline", href: zakat_path) %>
+</div>
