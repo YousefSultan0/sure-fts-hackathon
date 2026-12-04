@@ -1,0 +1,32 @@
+<%# The yearly review wizard (flow 1): accounts → result → finalize. %>
+<div class="@container space-y-6 pb-6 lg:pb-12">
+  <header>
+    <div class="flex items-center gap-2">
+      <h1 class="text-2xl font-semibold text-primary"><%= t(".title") %></h1>
+      <%= render DS::Pill.new(label: t("zakat.madhhabs.#{@profile.madhhab}"), tone: :green, size: :md) %>
+    </div>
+    <p class="text-sm text-secondary mt-1"><%= t(".subtitle", date: zakat_hijri_with_gregorian(Date.current)) %></p>
+  </header>
+
+  <ol class="flex flex-wrap gap-2 text-sm" aria-label="<%= t(".steps_label") %>">
+    <% Zakat::ReviewsController::STEPS.each do |step| %>
+      <li>
+        <span class="inline-flex items-center gap-2 rounded-full px-3 py-1 <%= step == @step ? "bg-inverse text-inverse" : "bg-surface-inset text-secondary" %>"
+              <%= "aria-current=step" if step == @step %>>
+          <span class="font-medium"><%= step %></span><%= t(".steps.#{step}") %>
+        </span>
+      </li>
+    <% end %>
+  </ol>
+
+  <% case @step %>
+  <% when 1 %>
+    <%= render "zakat/reviews/step_1" %>
+  <% when 2 %>
+    <%= render "zakat/reviews/step_2" %>
+  <% else %>
+    <%= render "zakat/reviews/step_3" %>
+  <% end %>
+
+  <p class="text-xs text-subdued"><%= t("zakat.shared.disclaimer") %></p>
+</div>

@@ -1,0 +1,58 @@
+<%# locals: (summary:, alerts:) %>
+<%# Home dashboard: tells the user their zakat time is coming. Prominent when
+    zakat is due, due within 30 days, or there are unread alerts; a quiet
+    one-line status otherwise. %>
+<% urgent = summary.state == "complete" || summary.due_soon?(30) || alerts.any? %>
+<% warn = summary.state == "complete" || summary.due_soon?(30) %>
+<% icon_classes = warn ? "bg-warning/10 text-warning" : "bg-success/10 text-success" %>
+<% bar_classes = warn ? "bg-warning" : "bg-success" %>
+
+<%= link_to zakat_path, class: "group block mb-6 rounded-xl shadow-border-xs bg-container hover:bg-surface-hover transition-colors #{"ring-1 ring-warning/40" if urgent}" do %>
+  <div class="flex flex-wrap items-center gap-4 px-5 py-4">
+    <span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 <%= icon_classes %>">
+      <%= icon("hand-coins", size: "md", color: "current") %>
+    </span>
+
+    <div class="min-w-0 flex-1">
+      <p class="flex items-center gap-2 text-sm font-medium text-primary">
+        <%= t("pages.dashboard.zakat_tile.title") %>
+        <% if summary.state == "complete" %>
+          <%= render DS::Pill.new(label: t("pages.dashboard.zakat_tile.due_now_pill"), tone: :amber) %>
+        <% elsif summary.state == "running" %>
+          <%= render DS::Pill.new(label: t("pages.dashboard.zakat_tile.days_left", count: summary.days_left), tone: summary.due_soon?(30) ? :amber : :green) %>
+        <% else %>
+          <%= render DS::Pill.new(label: t("pages.dashboard.zakat_tile.below_pill"), tone: :gray) %>
+        <% end %>
+        <% if alerts.any? %>
+          <span class="inline-flex items-center gap-1 text-xs text-warning"><%= icon("bell", size: "xs", color: "current") %><%= alerts.size %></span>
+        <% end %>
+      </p>
+      <p class="text-xs text-secondary mt-0.5 truncate">
+        <% if alerts.any? %>
+          <%= alerts.first.title %>
+        <% elsif summary.state == "complete" %>
+          <%= t("pages.dashboard.zakat_tile.due_now") %>
+        <% elsif summary.state == "running" %>
+          <%= t("pages.dashboard.zakat_tile.running", date: zakat_hijri(summary.completes_on)) %>
+        <% else %>
+          <%= t("pages.dashboard.zakat_tile.below") %>
+        <% end %>
+      </p>
+    </div>
+
+    <% if summary.state == "running" %>
+      <div class="hidden sm:block w-40">
+        <div class="h-1.5 rounded-full bg-surface-inset overflow-hidden">
+          <div class="h-full rounded-full <%= bar_classes %>" style="width: <%= (((354 - summary.days_left.clamp(0, 354)) / 354.0) * 100).round %>%"></div>
+        </div>
+        <p class="text-[11px] text-subdued mt-1 text-right"><%= t("pages.dashboard.zakat_tile.of_year", day: 354 - summary.days_left.clamp(0, 354)) %></p>
+      </div>
+    <% end %>
+
+    <div class="text-right">
+      <p class="text-lg font-semibold text-primary tabular-nums privacy-sensitive"><%= zakat_money(summary.amount, summary.currency) %></p>
+      <p class="text-[11px] text-subdued"><%= summary.state == "complete" ? t("pages.dashboard.zakat_tile.to_pay") : t("pages.dashboard.zakat_tile.estimated") %></p>
+    </div>
+    <span class="text-subdued group-hover:text-primary"><%= icon("chevron-right", size: "sm", color: "current") %></span>
+  </div>
+<% end %>

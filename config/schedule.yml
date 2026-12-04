@@ -103,6 +103,13 @@ weekly_cleanup:
   queue: "scheduled"
   description: "Opens a proactive weekly cleanup chat for each admin of preview-enabled families"
 
+zakat_notifications:
+  cron: "15 6 * * *" # daily at 6:15 AM UTC, after insights
+  class: "ZakatNotificationsJob"
+  active_job: true
+  queue: "scheduled"
+  description: "Checks each zakat profile for nisab changes and an approaching zakat date"
+
 generate_insights:
   cron: "0 6 * * *" # daily at 6:00 AM UTC, after the nightly cleanup jobs
   class: "GenerateInsightsJob"

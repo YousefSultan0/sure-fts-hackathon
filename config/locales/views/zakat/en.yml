@@ -1,0 +1,317 @@
+---
+en:
+  zakat:
+    madhhabs:
+      shafii: Shafi'i
+    metals:
+      gold: gold
+      silver: silver
+    hijri:
+      format: "%{day} %{month} %{year} AH"
+      months:
+        muharram: Muharram
+        safar: Safar
+        rabi_al_awwal: Rabi' al-Awwal
+        rabi_al_thani: Rabi' al-Thani
+        jumada_al_ula: Jumada al-Ula
+        jumada_al_akhirah: Jumada al-Akhirah
+        rajab: Rajab
+        shaban: Sha'ban
+        ramadan: Ramadan
+        shawwal: Shawwal
+        dhu_al_qadah: Dhu al-Qa'dah
+        dhu_al_hijjah: Dhu al-Hijjah
+    shared:
+      hijri_and_gregorian: "%{hijri} (%{gregorian})"
+      disclaimer: >-
+        This is an estimate to help you prepare. Hijri dates use the tabular calendar and may differ by a
+        day from your local moon sighting. Please confirm your zakat with a qualified scholar.
+    purposes:
+      cash:
+        label: Cash / counted in full
+        hint: Counted at its full balance.
+      trading:
+        label: Active trading
+        hint: Shares held to sell are trade goods, counted at full market value.
+      long_term:
+        label: Long-term holding
+        hint: Counts 25% of market value as an estimate of the companies' zakatable assets (NZF method).
+      retirement_locked:
+        label: Locked retirement
+        hint: Not fully yours while you cannot withdraw it, so left out until you can.
+      retirement_accessible:
+        label: Withdrawable retirement
+        hint: Counted at full value because you can withdraw it.
+      personal_use:
+        label: Personal use
+        hint: Your home, car or land kept for use is exempt.
+      rental:
+        label: Rented out
+        hint: The building is exempt; the rent you keep is counted with your cash.
+      resale:
+        label: Bought to resell
+        hint: Trade goods, counted at market value.
+      gold_bullion:
+        label: Gold (bullion, coins, gold funds)
+        hint: Counted by pure weight against 85 g of gold.
+      silver_bullion:
+        label: Silver
+        hint: Counted by pure weight against 595 g of silver.
+      jewelry_stored:
+        label: Gold jewelry kept as savings
+        hint: Stored or not worn, so it is zakatable.
+      jewelry_worn:
+        label: Gold jewelry that is worn
+        hint: Permissible jewelry worn by a woman is exempt in the Shafi'i school.
+      receivable_expected:
+        label: Money lent, expected back
+        hint: A debt owed by someone able and willing to pay is zakatable every year.
+      receivable_doubtful:
+        label: Money lent, doubtful
+        hint: Not counted until you get it back; then pay for the years that passed.
+      exclude:
+        label: Leave out
+        hint: Not counted toward zakat.
+      debt:
+        label: Debt you owe
+        hint: Listed for reference. In the Shafi'i school debts are not deducted.
+    pools:
+      money:
+        title: Money & investments
+        status: Counted
+        rule: Cash, investments, crypto, goods for sale and money owed to you, added together and compared with your nisab.
+      gold:
+        title: Gold
+        status: Counted
+        rule: Compared with 85 g of pure gold on its own. In the Shafi'i school gold is not combined with silver.
+      silver:
+        title: Silver
+        status: Counted
+        rule: Compared with 595 g of pure silver on its own. In the Shafi'i school silver is not combined with gold.
+      exempt:
+        title: Exempt
+        status: Exempt
+        rule: Things kept for personal use, rented-out buildings and worn jewelry carry no zakat.
+      excluded:
+        title: Not counted yet
+        status: Not counted
+        rule: Locked money, doubtful debts and accounts you leave out. They count once they are within reach.
+      liability:
+        title: Debts you owe
+        status: Not deducted
+        rule: In the Shafi'i school debts do not reduce zakat. They are listed for reference only.
+    breakdown:
+      title: What counts
+      counts: Counts toward zakat
+      columns:
+        account: Account
+        type: Type
+        purpose: Treated as
+        value: Value
+      of_assets_html: "of %{total} total assets"
+      composition: How your assets are split
+      accounts:
+        one: 1 account
+        other: "%{count} accounts"
+      grams: "%{grams} g"
+      needs_review: Needs a purpose
+      missing_rate: No exchange rate
+      counted: "counted: %{amount}"
+      pure_grams: "%{grams} g pure"
+      grams_of_nisab: "%{grams} g of %{nisab} g"
+    purification:
+      title: Interest to give away
+      body: >-
+        Interest is not counted as zakat. Give it away in full, without expecting reward. These are inflows from the
+        last lunar year whose name or category mentions interest.
+    hawl_chart:
+      title: Zakatable money across the lunar year, against the nisab
+      wealth: Zakatable wealth
+      nisab: Nisab
+      reached: Reached nisab
+      above_since: Above nisab since
+      band_hint: The shaded band is the year being counted.
+      days_held: days held above nisab
+      below_nisab: below nisab
+      year_band: "Zakat year · %{days} days"
+      below_nisab_legend: Below nisab
+      year_legend: Zakat year
+      range: "%{from} – %{to}"
+      empty: Not enough balance history yet to draw the year.
+    summary:
+      to_pay: Zakat to pay
+      estimated: Estimated zakat
+      due_now: Due now
+      pay_early: Pay early
+      state:
+        complete: Due now
+        running: "Due %{date}"
+        below_nisab: Below nisab
+      finalize: Review & finalize
+      review: Review accounts
+      view_statement: View this year
+      wealth: Zakatable wealth
+      nisab: "Nisab · %{metal}"
+      above: Above
+      below: Below
+      year: Zakat year
+      day_of: "Day %{day} of %{total}"
+      not_started: Not started
+      since: "Since %{date}"
+      set_start: Set when you reached the nisab
+    help:
+      to_pay: >-
+        2.5% of your zakatable wealth. It includes money received this year, which you can pay early so everything
+        is settled on one date.
+      estimated: What you would owe at today's value. It becomes due when your zakat year completes.
+      pay_early: >-
+        In the Shafi'i school, money received during the year (like salary) has its own year. Paying it now with the
+        rest (ta'jil) is permitted and keeps one zakat date.
+      wealth: Cash, investments, crypto, money owed to you and goods for sale. Your home, car and worn jewelry are not counted.
+      nisab: "The minimum wealth on which zakat is due: the value of %{grams} g of pure %{metal}."
+      year: >-
+        Zakat is due once your wealth has stayed above the nisab for a full lunar year (354 days). In the Shafi'i
+        school, falling below the nisab restarts the year.
+    show:
+      title: Zakat
+      settings: Settings
+      start_review: Yearly review
+      needs_review:
+        one: 1 account needs a purpose. Set it in the yearly review.
+        other: "%{count} accounts need a purpose. Set them in the yearly review."
+      incomplete: A gold, silver or exchange rate price is missing, so these figures may be too low. Add it in Settings.
+      chart_title: Your zakat year
+      statements:
+        title: Finalized years
+        year: "%{year} AH"
+        paid: Paid
+        remaining: "%{amount} left"
+    setups:
+      edit:
+        title: Zakat settings
+        subtitle: A few choices that shape your calculation. You can change them at any time.
+        madhhab:
+          label: School of jurisprudence
+          hint: more schools are planned
+        nisab_basis:
+          label: Nisab for money
+          hint: >-
+            Silver gives a lower threshold, which more scholars recommend as better for the poor. Gold gives a higher
+            threshold.
+          options:
+            silver: Silver (595 g)
+            gold: Gold (85 g)
+        currency:
+          label: Currency for zakat
+        gold_price:
+          label: Gold price per gram (optional)
+        silver_price:
+          label: Silver price per gram (optional)
+        prices_hint: >-
+          Price of one gram of pure metal in your zakat currency. Leave blank to use stored market prices (XAU/XAG).
+        hawl_start:
+          label: When did your money first reach the nisab? (optional)
+          hint: Only needed if Sure has less than a lunar year of balance history.
+        email:
+          label: Email me zakat alerts
+          hint: When you reach or fall below the nisab, and before your zakat date.
+        submit_new: Save and review my accounts
+        submit: Save settings
+      update:
+        success: Zakat settings saved.
+    reviews:
+      back: Back
+      show:
+        title: Yearly zakat review
+        subtitle: "Today is %{date}."
+        steps_label: Review steps
+        steps:
+          "1": Accounts
+          "2": Result
+          "3": Finalize
+      step_1:
+        title: What is each account for?
+        subtitle: The purpose decides how an account counts. Sure suggests one for each; change any that are wrong.
+        empty: You don't own any accounts yet.
+        purpose_for: "Purpose for %{name}"
+        grams: Weight in grams
+        purity: Purity
+        ownership_note: Only accounts you own count toward your zakat. Zakat is owed by each person separately.
+        submit: Save and continue
+      step_2:
+        continue: Continue
+      step_3:
+        title: "Finalize %{year} AH"
+        due: Due now
+        advance: Recommended in advance
+        purification: Interest to give away
+        hawl_not_complete: "Your zakat year completes on %{date}. You can still finalize now to pay early."
+        already_finalized: "You have already finalized %{year} AH."
+        view_statement: View statement
+        confirm: I have held the gold and silver listed here for a full lunar year.
+        submit: Finalize this year
+      update:
+        invalid: "Some purposes could not be saved: %{accounts}."
+      create:
+        success: This year's zakat is finalized. Record your payments below.
+        confirm_required: Please confirm that your gold and silver were held for a full lunar year.
+        incomplete: Some prices are missing. Add them in zakat settings before finalizing.
+        already_finalized: This Hijri year is already finalized.
+    statements:
+      show:
+        title: "Zakat for %{year} AH"
+        subtitle: "Finalized on %{date} · %{madhhab}"
+        to_pay: To pay
+        due_and_advance: "%{due} due, %{advance} in advance"
+        paid: Paid
+        remaining: "%{amount} remaining"
+        purification: Interest to give away
+        purification_hint: Not zakat. Give it away separately.
+        payments: Payments
+        amount: "Amount (%{currency})"
+        paid_on: Paid on
+        note: Note (optional)
+        add_payment: Record payment
+        delete_payment: Remove
+        delete_confirm: Remove this payment?
+        snapshot: How this was calculated
+        nisab: Nisab
+        gold_price: Gold per gram
+        silver_price: Silver per gram
+        hawl: Year started
+        back: Back to zakat
+    notifications:
+      title: Zakat alerts
+      dismiss: Dismiss
+      dismiss_all: Dismiss all
+      kinds:
+        nisab_reached:
+          title: You reached the nisab
+          body: "Your zakatable wealth passed the nisab (%{nisab}) on %{date}. Your zakat year starts counting from that day."
+        nisab_lost:
+          title: You fell below the nisab
+          body: "Your zakatable wealth dropped below the nisab (%{nisab}) on %{date}. In the Shafi'i school your zakat year restarts when you reach it again."
+        due_soon:
+          title:
+            one: Zakat is due tomorrow
+            other: "Zakat is due in %{days} days"
+          body: "Your zakat year completes on %{date}. Estimated zakat: %{amount}."
+        due_now:
+          title: Your zakat is due
+          body: "Your zakat year completed on %{date}. Review and finalize to pay %{amount}."
+    account_settings:
+      update:
+        success: "%{name} updated."
+    payments:
+      create:
+        success: Payment recorded.
+      destroy:
+        success: Payment removed.
+  zakat_mailer:
+    alerts:
+      subject:
+        one: You have a zakat alert
+        other: "You have %{count} zakat alerts"
+      heading: Your zakat update
+      cta: Open your zakat
+      footer: You get these because zakat alerts are on. Turn them off in Zakat settings.

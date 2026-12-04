@@ -1,0 +1,10 @@
+<%= t(".heading") %>
+
+<% @notifications.each do |notification| %>
+<%= notification.title %>
+<%= notification.body %>
+
+<% end %>
+<%= t(".cta") %>: <%= zakat_url %>
+
+<%= t(".footer") %>

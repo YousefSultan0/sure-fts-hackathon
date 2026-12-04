@@ -38,6 +38,19 @@ en:
       heading: Terms of Service
       placeholder: Terms of service content will be displayed here.
     dashboard:
+      zakat_tile:
+        title: Zakat
+        due_now_pill: Due now
+        below_pill: Below nisab
+        days_left:
+          one: Due tomorrow
+          other: "Due in %{count} days"
+        due_now: Your zakat year is complete. Review and finalize this year's zakat.
+        running: "Your zakat year completes on %{date}."
+        below: Your wealth is below the nisab, so no zakat is due.
+        of_year: "day %{day} of 354"
+        to_pay: to pay
+        estimated: estimated
       welcome: "Welcome back, %{name}"
       subtitle: "Here's what's happening with your finances"
       new: "New"

@@ -58,6 +58,9 @@ class PagesController < ApplicationController
     @just_hidden_section = params[:hidden_section]
     @just_shown_section = params[:shown_section]
 
+    @zakat_summary = zakat_summary
+    @zakat_alerts = @zakat_summary ? Current.user.zakat_notifications.unread.recent.limit(3).to_a : []
+
     @breadcrumbs = [ [ t("breadcrumbs.home"), root_path ], [ t("breadcrumbs.dashboard"), nil ] ]
   end
 
@@ -133,6 +136,17 @@ class PagesController < ApplicationController
   end
 
   private
+    # The zakat tile is a summary (cached for an hour). It must never take
+    # the dashboard down, so any failure just hides the tile.
+    def zakat_summary
+      return nil unless preview_features_enabled?
+
+      Zakat::Summary.for(Current.user)
+    rescue StandardError => e
+      Rails.logger.error("[Dashboard] zakat summary failed: #{e.class}: #{e.message}")
+      nil
+    end
+
     def preferences_params
       prefs = params.require(:preferences)
       {}.tap do |permitted|

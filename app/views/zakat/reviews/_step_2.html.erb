@@ -1,0 +1,18 @@
+<%# Step 2: the calculation, with the hawl and every line item. %>
+<% if @result.incomplete? %>
+  <%= render DS::Alert.new(variant: :warning, message: t("zakat.show.incomplete")) %>
+<% end %>
+
+<%= render "zakat/status_cards", result: @result %>
+
+<%= render DS::Card.new do %>
+  <%= render "zakat/hawl_chart", result: @result %>
+<% end %>
+
+<%= render "zakat/breakdown", result: @result, editable: false %>
+<%= render "zakat/purification", result: @result %>
+
+<div class="flex justify-between gap-2">
+  <%= render DS::Link.new(text: t("zakat.reviews.back"), variant: "outline", href: zakat_review_path(step: 1)) %>
+  <%= render DS::Link.new(text: t("zakat.reviews.step_2.continue"), variant: "primary", href: zakat_review_path(step: 3)) %>
+</div>

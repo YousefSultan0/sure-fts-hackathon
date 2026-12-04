@@ -1,0 +1,12 @@
+<h1><%= t(".heading") %></h1>
+
+<% @notifications.each do |notification| %>
+  <p>
+    <strong><%= notification.title %></strong><br>
+    <%= notification.body %>
+  </p>
+<% end %>
+
+<p><%= link_to t(".cta"), zakat_url %></p>
+
+<p style="color: #737373; font-size: 12px;"><%= t(".footer") %></p>
