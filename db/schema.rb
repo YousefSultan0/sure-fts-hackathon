@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -3200,12 +3200,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_130000) do
   end
 
   create_table "zakat_payments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "zakat_statement_id", null: false
+    t.uuid "zakat_statement_id"
     t.decimal "amount", precision: 19, scale: 4, null: false
     t.date "paid_on", null: false
     t.string "note"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.date "hawl_due_on", null: false
+    t.index ["user_id", "hawl_due_on"], name: "index_zakat_payments_on_user_id_and_hawl_due_on"
+    t.index ["user_id"], name: "index_zakat_payments_on_user_id"
     t.index ["zakat_statement_id"], name: "index_zakat_payments_on_zakat_statement_id"
     t.check_constraint "amount > 0::numeric", name: "chk_zakat_payments_amount_positive"
   end
@@ -3240,6 +3244,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_130000) do
     t.datetime "finalized_at", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.date "hawl_due_on"
+    t.datetime "settled_at"
     t.index ["user_id", "hijri_year"], name: "index_zakat_statements_on_user_id_and_hijri_year", unique: true
     t.index ["user_id"], name: "index_zakat_statements_on_user_id"
   end
@@ -3459,6 +3465,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_130000) do
   add_foreign_key "wise_items", "families"
   add_foreign_key "zakat_account_settings", "accounts"
   add_foreign_key "zakat_notifications", "users"
+  add_foreign_key "zakat_payments", "users"
   add_foreign_key "zakat_payments", "zakat_statements"
   add_foreign_key "zakat_profiles", "users"
   add_foreign_key "zakat_statements", "users"

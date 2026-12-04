@@ -45,6 +45,16 @@ class Zakat::Prices
     per_gram(metal, @to) ? :market : :missing
   end
 
+  # The date of the stored price used for `date` (prices carry forward).
+  def rate_date(metal, date)
+    return nil if manual_price(metal)
+
+    rows = @series[METALS.fetch(metal)]
+    return nil if rows.blank?
+
+    (rows.take_while { |row_date, _| row_date <= date }.last || rows.first).first
+  end
+
   private
     def manual_price(metal)
       value = metal == :gold ? @profile.gold_price_per_gram : @profile.silver_price_per_gram

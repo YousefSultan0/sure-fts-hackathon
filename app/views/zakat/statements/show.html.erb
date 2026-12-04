@@ -5,16 +5,30 @@
     <p class="text-sm text-secondary mt-1"><%= t(".subtitle", date: zakat_hijri_with_gregorian(@statement.zakat_date), madhhab: t("zakat.madhhabs.#{@statement.madhhab}")) %></p>
   </header>
 
+  <% if @statement.provisional? %>
+    <%= render DS::Alert.new(variant: :info, title: t(".provisional.title"),
+                             message: t(".provisional.body", date: zakat_hijri_with_gregorian(@statement.hawl_due_on))) %>
+  <% elsif @statement.details["settled_on"] %>
+    <%= render DS::Alert.new(variant: :success, message: t(".settled", date: zakat_hijri_with_gregorian(@statement.hawl_due_on))) %>
+  <% end %>
+  <% if @statement.overpaid_amount(@total).positive? %>
+    <%= render DS::Alert.new(variant: :info, message: t(".overpaid", amount: zakat_money(@statement.overpaid_amount(@total), @statement.currency))) %>
+  <% end %>
+
   <div class="grid grid-cols-1 @3xl:grid-cols-3 gap-4">
     <%= render DS::Card.new do %>
-      <p class="text-xs text-subdued"><%= t(".to_pay") %></p>
-      <p class="text-2xl font-medium text-primary tabular-nums privacy-sensitive"><%= zakat_money(@statement.total_to_pay, @statement.currency) %></p>
-      <p class="text-xs text-secondary mt-1"><%= t(".due_and_advance", due: zakat_money(@statement.due_amount, @statement.currency), advance: zakat_money(@statement.advance_amount, @statement.currency)) %></p>
+      <p class="text-xs text-subdued"><%= @statement.provisional? ? t(".to_pay_estimated") : t(".to_pay") %></p>
+      <p class="text-2xl font-medium text-primary tabular-nums privacy-sensitive"><%= zakat_money(@total, @statement.currency) %></p>
+      <% if @statement.provisional? %>
+        <p class="text-xs text-secondary mt-1"><%= t(".at_finalizing", amount: zakat_money(@statement.due_amount + @statement.advance_amount, @statement.currency)) %></p>
+      <% else %>
+        <p class="text-xs text-secondary mt-1"><%= t(".due_and_advance", due: zakat_money(@statement.due_amount, @statement.currency), advance: zakat_money(@statement.advance_amount, @statement.currency)) %></p>
+      <% end %>
     <% end %>
     <%= render DS::Card.new do %>
       <p class="text-xs text-subdued"><%= t(".paid") %></p>
       <p class="text-2xl font-medium text-primary tabular-nums privacy-sensitive"><%= zakat_money(@statement.paid_amount, @statement.currency) %></p>
-      <p class="text-xs text-secondary mt-1"><%= t(".remaining", amount: zakat_money(@statement.remaining_amount, @statement.currency)) %></p>
+      <p class="text-xs text-secondary mt-1"><%= t(".remaining", amount: zakat_money(@statement.remaining_amount(@total), @statement.currency)) %></p>
     <% end %>
     <%= render DS::Card.new do %>
       <p class="text-xs text-subdued"><%= t(".purification") %></p>
@@ -30,6 +44,7 @@
         <% @payments.each do |payment| %>
           <li class="py-2 flex items-center gap-2 text-sm">
             <span class="text-secondary"><%= l(payment.paid_on, format: :long) %></span>
+            <% if payment.early? %><%= render DS::Pill.new(label: t(".paid_early"), tone: :gray) %><% end %>
             <span class="text-primary truncate"><%= payment.note %></span>
             <span class="ml-auto tabular-nums privacy-sensitive"><%= zakat_money(payment.amount, @statement.currency) %></span>
             <%= button_to t(".delete_payment"), zakat_statement_payment_path(@statement, payment), method: :delete,

@@ -511,6 +511,7 @@ Rails.application.routes.draw do
     resources :notifications, only: :update do
       patch :read_all, on: :collection
     end
+    resources :payments, only: %i[create destroy]
     resources :statements, only: :show do
       resources :payments, only: %i[create destroy]
     end

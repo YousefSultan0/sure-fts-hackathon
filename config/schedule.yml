@@ -103,6 +103,13 @@ weekly_cleanup:
   queue: "scheduled"
   description: "Opens a proactive weekly cleanup chat for each admin of preview-enabled families"
 
+zakat_metal_prices:
+  cron: "0 6 * * *" # daily at 6:00 AM UTC, before zakat notifications
+  class: "ZakatMetalPricesJob"
+  active_job: true
+  queue: "scheduled"
+  description: "Stores today's gold and silver prices for the zakat nisab (free, keyless sources)"
+
 zakat_notifications:
   cron: "15 6 * * *" # daily at 6:15 AM UTC, after insights
   class: "ZakatNotificationsJob"

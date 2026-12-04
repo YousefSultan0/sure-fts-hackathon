@@ -6,10 +6,11 @@ class ZakatController < ApplicationController
   before_action :require_zakat_profile!
 
   def show
+    Zakat::MetalPriceSync.ensure_fresh!(@profile)
     @result = Zakat::Calculator.new(user: Current.user, profile: @profile).call
     Zakat::Summary.record(Current.user, @result)
-    @notifications = Current.user.zakat_notifications.unread.recent.limit(5)
-    @statements = Current.user.zakat_statements.recent.includes(:payments).limit(10)
+    @statements = Current.user.zakat_statements.recent.limit(10).to_a
+    @statements.each(&:settle!)
     @current_statement = @statements.find { |s| s.hijri_year == Zakat::Hijri.from_date(Date.current).year }
     @breadcrumbs = zakat_breadcrumbs
   end

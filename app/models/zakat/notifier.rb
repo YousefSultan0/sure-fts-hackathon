@@ -53,13 +53,14 @@ class Zakat::Notifier
         reminder = REMINDERS.select { |d| days_left <= d }.min
         if reminder
           list << { kind: "due_soon", key: "due_soon:#{reminder}:#{hawl.completes_on}",
-                    data: { date: hawl.completes_on, days_left: days_left, amount: result.money_estimate + result.total_due } }
+                    data: { date: hawl.completes_on, days_left: days_left, amount: result.remaining } }
         end
       end
 
-      if hawl.complete? && !finalized_this_year?
+      # Due, and not yet fully paid (early payments count).
+      if hawl.complete? && result.remaining.positive? && !finalized_this_year?
         list << { kind: "due_now", key: "due_now:#{hawl.completes_on}",
-                  data: { date: hawl.completes_on, amount: result.total_due + result.total_advance } }
+                  data: { date: hawl.completes_on, amount: result.remaining } }
       end
 
       list

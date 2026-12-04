@@ -1,46 +1,111 @@
 # A finalized yearly zakat calculation. It stores everything it was computed
-# from (prices, rates, line items) so the figure can be audited later even
-# after balances or prices change.
+# from (prices, rates, line items) so the figure can be audited later.
+#
+# Paying early (ta'jil) is valid, but the obligation is settled on the day the
+# hawl completes. So a statement finalized *before* that day is provisional:
+# until then its amount follows the live calculation (wealth and gold/silver
+# prices can still change), and on the due date it is re-calculated with that
+# day's balances and prices and locked (`settle!`). Payments count toward the
+# zakat year (`hawl_due_on`), wherever they were entered, so an early payment
+# is credited against the final amount and any difference shows as remaining.
 class ZakatStatement < ApplicationRecord
   belongs_to :user
-  has_many :payments, class_name: "ZakatPayment", dependent: :destroy
+  has_many :payments, class_name: "ZakatPayment", dependent: :nullify
 
-  validates :zakat_date, :hijri_year, :currency, :madhhab, :finalized_at, presence: true
+  validates :zakat_date, :hijri_year, :currency, :madhhab, :finalized_at, :hawl_due_on, presence: true
   validates :hijri_year, uniqueness: { scope: :user_id }
 
   scope :recent, -> { order(zakat_date: :desc) }
 
-  # Freezes a Zakat::Calculator::Result into a statement.
-  def self.record!(user:, result:)
+  # The "due now" figure the calculator proposes when finalizing.
+  def self.calculated_due(result)
+    result.hawl.complete? ? result.total_due : result.year_total
+  end
+
+  # Freezes a Zakat::Calculator::Result into a statement. `due_amount`, when
+  # given, is the user's own figure for "due now" (edited inline on the review
+  # step). It replaces the calculated one, which stays in the snapshot, and
+  # locks the statement: a chosen amount is not recalculated later.
+  def self.record!(user:, result:, due_amount: nil)
+    complete = result.hawl.complete?
+    calculated = calculated_due(result)
+    overridden = due_amount.present? && due_amount.round(2) != calculated.round(2)
     create!(
       user: user,
       madhhab: result.madhhab,
       zakat_date: result.as_of,
+      hawl_due_on: result.hawl.completes_on || result.as_of,
       hijri_year: Zakat::Hijri.from_date(result.as_of).year,
       currency: result.currency,
       zakatable_amount: result.zakatable_amount,
-      due_amount: result.total_due,
-      advance_amount: result.total_advance,
+      # Before the due date there is no "due now" yet: the whole estimate is
+      # recorded as the amount, to be confirmed on the due date.
+      due_amount: due_amount || calculated,
+      advance_amount: complete ? result.total_advance : 0,
       purification_amount: result.purification[:total],
-      details: result.to_details,
-      finalized_at: Time.current
+      details: result.to_details.merge(
+        "calculated_due_amount" => calculated.round(4).to_s,
+        "due_amount_overridden" => overridden
+      ),
+      finalized_at: Time.current,
+      settled_at: complete || overridden ? Time.current : nil
     )
   end
 
-  def total_to_pay
-    due_amount + advance_amount
+  # Finalized before the hawl completed and not yet re-calculated.
+  def provisional?
+    settled_at.nil?
+  end
+
+  def due_date_reached?(today = Date.current)
+    today >= hawl_due_on
+  end
+
+  # On or after the due date, re-calculates with that day's balances and
+  # prices and locks the statement. Safe to call repeatedly.
+  def settle!(today: Date.current)
+    return false unless provisional? && due_date_reached?(today)
+
+    result = Zakat::Calculator.new(user: user, as_of: hawl_due_on).call
+    update!(
+      zakatable_amount: result.zakatable_amount,
+      due_amount: result.hawl.complete? ? result.total_due : 0,
+      advance_amount: result.hawl.complete? ? result.total_advance : 0,
+      details: result.to_details.merge("settled_on" => hawl_due_on.iso8601, "hawl_complete_on_due_date" => result.hawl.complete?),
+      settled_at: Time.current
+    )
+  end
+
+  # The amount this year's zakat comes to *now*: the locked figure once
+  # settled, otherwise today's live calculation (it moves with wealth and
+  # gold/silver prices until the due date).
+  def total_to_pay(live_result: nil)
+    return due_amount + advance_amount unless provisional?
+
+    result = live_result || Zakat::Calculator.new(user: user).call
+    result.year_total
+  end
+
+  # Every payment toward this zakat year, early or not, wherever entered.
+  def year_payments
+    user.zakat_payments.for_hawl(hawl_due_on)
   end
 
   def paid_amount
-    payments.select(&:persisted?).sum(BigDecimal("0"), &:amount)
+    year_payments.sum(:amount)
   end
 
-  def remaining_amount
-    [ total_to_pay - paid_amount, 0 ].max
+  def remaining_amount(total = total_to_pay)
+    [ total - paid_amount, 0 ].max
   end
 
-  def paid_in_full?
-    remaining_amount.zero?
+  # Paid more than the final amount: the extra is voluntary charity.
+  def overpaid_amount(total = total_to_pay)
+    [ paid_amount - total, 0 ].max
+  end
+
+  def paid_in_full?(total = total_to_pay)
+    remaining_amount(total).zero?
   end
 
   def money(amount)

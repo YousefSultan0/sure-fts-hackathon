@@ -41,16 +41,24 @@ class Zakat::Calculator
                                      start_override: profile.hawl_start_override)
 
     items = classifiers.map { |c| line_item(c, prices, tracker.values_on_as_of) }
+    hawl = tracker.status
     Result.new(
       as_of: as_of, currency: currency, madhhab: rules.name_key, nisab_basis: profile.nisab_basis,
-      rules: rules, prices: price_summary(prices), line_items: items, hawl: tracker.status,
-      purification: purification(prices)
+      rules: rules, prices: price_summary(prices), line_items: items, hawl: hawl,
+      purification: purification(prices), paid: paid_toward(hawl)
     )
   end
 
   private
     def currency
       profile.currency
+    end
+
+    # Payments already made toward this zakat year, early ones included.
+    def paid_toward(hawl)
+      return BigDecimal("0") unless hawl.completes_on
+
+      user.zakat_payments.for_hawl(hawl.completes_on).where(paid_on: ..as_of).sum(:amount).to_d
     end
 
     def line_item(classifier, prices, balances_on_date)
@@ -71,6 +79,8 @@ class Zakat::Calculator
         account: account,
         purpose: classifier.purpose,
         pool: pool,
+        home_pool: classifier.home_pool,
+        left_out: classifier.left_out?,
         needs_review: classifier.needs_review?,
         value: value,
         counted_value: value && pool == :money ? value * classifier.value_factor : nil,
@@ -84,7 +94,8 @@ class Zakat::Calculator
         gold_per_gram: prices.per_gram(:gold, as_of),
         silver_per_gram: prices.per_gram(:silver, as_of),
         gold_source: prices.source(:gold),
-        silver_source: prices.source(:silver)
+        silver_source: prices.source(:silver),
+        prices_as_of: prices.rate_date(:gold, as_of)
       }
     end
 
@@ -114,9 +125,9 @@ class Zakat::Calculator
 
     # Everything the calculation produced, with the rule outcomes applied.
     class Result
-      attr_reader :as_of, :currency, :madhhab, :nisab_basis, :prices, :line_items, :hawl, :purification
+      attr_reader :as_of, :currency, :madhhab, :nisab_basis, :prices, :line_items, :hawl, :purification, :paid
 
-      def initialize(as_of:, currency:, madhhab:, nisab_basis:, rules:, prices:, line_items:, hawl:, purification:)
+      def initialize(as_of:, currency:, madhhab:, nisab_basis:, rules:, prices:, line_items:, hawl:, purification:, paid: BigDecimal("0"))
         @as_of = as_of
         @currency = currency
         @madhhab = madhhab
@@ -126,6 +137,7 @@ class Zakat::Calculator
         @line_items = line_items
         @hawl = hawl
         @purification = purification
+        @paid = paid
       end
 
       def rate
@@ -154,6 +166,12 @@ class Zakat::Calculator
 
       def items_in(pool)
         line_items.select { |item| item[:pool] == pool }
+      end
+
+      # Items to list under a pool on screen. Accounts the user left out stay
+      # in their usual group (shown muted) so they can be counted again.
+      def display_items_in(pool)
+        line_items.select { |item| (item[:left_out] ? item[:home_pool] : item[:pool]) == pool }
       end
 
       def needs_review_count
@@ -251,6 +269,28 @@ class Zakat::Calculator
 
       def total_advance
         money_advance
+      end
+
+      # This zakat year's amount at today's values: once the hawl is complete,
+      # what is due plus the recommended advance on newer money; before that,
+      # the estimate. It moves with balances and gold/silver prices, which is
+      # why early payments are compared against it rather than a fixed figure.
+      def year_total
+        hawl.complete? ? total_due + total_advance : money_estimate + total_due
+      end
+
+      def remaining
+        [ year_total - paid, BigDecimal("0") ].max
+      end
+
+      # Paid more than this year's amount (e.g. paid early, then wealth or
+      # the gold price fell): the extra counts as voluntary charity.
+      def overpaid
+        [ paid - year_total, BigDecimal("0") ].max
+      end
+
+      def paid_early?
+        paid.positive? && !hawl.complete?
       end
 
       def zakatable_amount

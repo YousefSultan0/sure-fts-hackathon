@@ -8,6 +8,34 @@
   </header>
 
   <%= render DS::Card.new do %>
+    <div class="flex flex-wrap items-start gap-3">
+      <div class="min-w-0">
+        <h2 class="flex items-center gap-1.5 text-sm font-medium text-primary"><%= t(".live.title") %> <%= zakat_help(t(".live.help")) %></h2>
+        <p class="text-xs text-subdued mt-0.5">
+          <%= @market[:as_of] ? t(".live.as_of", date: l(@market[:as_of], format: :long)) : t(".live.none") %>
+        </p>
+      </div>
+      <% if @profile.persisted? %>
+        <%= form_with url: zakat_setup_path, method: :patch, class: "ml-auto" do %>
+          <%= hidden_field_tag :refresh_prices, "1" %>
+          <%= render DS::Button.new(text: t(".live.refresh"), variant: :outline, size: :sm, icon: "refresh-cw", type: "submit") %>
+        <% end %>
+      <% end %>
+    </div>
+    <dl class="grid grid-cols-2 gap-4 mt-4">
+      <div>
+        <dt class="text-xs text-secondary"><%= t(".live.gold") %></dt>
+        <dd class="text-lg font-medium text-primary tabular-nums"><%= @market[:gold] ? zakat_money(@market[:gold], @profile.currency) : "—" %></dd>
+      </div>
+      <div>
+        <dt class="text-xs text-secondary"><%= t(".live.silver") %></dt>
+        <dd class="text-lg font-medium text-primary tabular-nums"><%= @market[:silver] ? zakat_money(@market[:silver], @profile.currency) : "—" %></dd>
+      </div>
+    </dl>
+    <p class="text-xs text-subdued mt-3"><%= t(".live.sources") %></p>
+  <% end %>
+
+  <%= render DS::Card.new do %>
     <%= styled_form_with model: @profile, url: zakat_setup_path, method: :patch, class: "space-y-5" do |f| %>
       <% if @profile.errors.any? %>
         <%= render DS::Alert.new(variant: :error, message: @profile.errors.full_messages.to_sentence) %>
