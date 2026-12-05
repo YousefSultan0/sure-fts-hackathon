@@ -52,7 +52,7 @@ class Zakat::Prices
     rows = @series[METALS.fetch(metal)]
     return nil if rows.blank?
 
-    (rows.take_while { |row_date, _| row_date <= date }.last || rows.first).first
+    (row_on_or_before(rows, date) || rows.first).first
   end
 
   private
@@ -73,17 +73,25 @@ class Zakat::Prices
                   .transform_values { |rows| rows.map { |_, date, rate| [ date, rate.to_d ] } }
     end
 
-    # Latest rate on or before the date; else the earliest after it; else any
-    # stored rate; else, for today only, ask the provider once.
+    # Latest rate on or before the date; else the earliest after it. With no
+    # rate in the window at all, the latest stored (or freshly fetched) rate
+    # is used for every date, since an approximate rate beats none.
     def rate_on(code, date)
       rows = @series[code]
       if rows.present?
-        before = rows.take_while { |row_date, _| row_date <= date }.last
-        return before.last if before
-        return rows.first.last
+        before = row_on_or_before(rows, date)
+        return before ? before.last : rows.first.last
       end
 
       @fetched.fetch(code) { @fetched[code] = fallback_rate(code) }
+    end
+
+    # rows are sorted by date; called once per day of the hawl walk.
+    def row_on_or_before(rows, date)
+      after = rows.bsearch_index { |row_date, _| row_date > date }
+      return rows.last if after.nil?
+
+      after.zero? ? nil : rows[after - 1]
     end
 
     def fallback_rate(code)

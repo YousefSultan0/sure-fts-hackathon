@@ -21,6 +21,39 @@ en:
         shawwal: Shawwal
         dhu_al_qadah: Dhu al-Qa'dah
         dhu_al_hijjah: Dhu al-Hijjah
+    year_card:
+      calendars:
+        hijri: Hijri
+        gregorian: Gregorian
+      calendar_label: Calendar
+      lunar_note: A zakat year is one lunar year
+      roller:
+        aria: Days of your zakat year. Use the arrow keys to move between days.
+        hijri_year: "%{year} AH"
+        hijri_date: "%{day} %{month} %{year} AH"
+        today: Today
+        before: Before this zakat year
+        start: Your zakat year starts
+        day: "Day %{day} of %{total}"
+        due: Your zakat date
+        after: After your zakat date
+        jump:
+          today: Today
+          start: Year start
+          due: Zakat date
+      days_left:
+        one: 1 day left
+        other: "%{count} days left"
+    unpaid_years:
+      title:
+        one: You have unpaid zakat from an earlier year
+        other: "You have unpaid zakat from %{count} earlier years"
+      body: >-
+        Zakat that fell due stays owed until it is paid. It is not added to your debts and does not change the
+        nisab or zakat of later years.
+      year: "%{year} AH"
+      due_on: "due %{date}"
+      pay: Pay
     shared:
       hijri_and_gregorian: "%{hijri} (%{gregorian})"
       disclaimer: >-
@@ -100,6 +133,23 @@ en:
         title: Debts you owe
         status: Not deducted
         rule: In the Shafi'i school debts do not reduce zakat. They are listed for reference only.
+    adjustment:
+      added: "+%{amount} added"
+      taken_off: "−%{amount} taken off"
+      edit: "Change the amount of %{name}"
+      title: "Change what %{name} counts"
+      hint: >-
+        Take off money that isn't yours (held for someone else), or add money the balance doesn't show. Zakat is
+        worked out on the result.
+      direction: Change
+      subtract: Take off
+      add: Add
+      amount: "Amount (%{currency})"
+      note: Note
+      note_placeholder: e.g. Held for my brother
+      save: Save
+      cancel: Cancel
+      remove: Remove change
     breakdown:
       title: What counts
       counts: Counts toward zakat
@@ -146,11 +196,9 @@ en:
       paid_of: "%{paid} paid of %{total}"
       paid_early_note: "You paid early. Until %{date} this updates with your balances and the gold and silver price, so it may go up or down."
       overpaid: "You've paid %{amount} more than this year's zakat. The extra counts as voluntary charity (sadaqah)."
-      record_payment: Record a payment
-      payment_amount: "Amount (%{currency})"
-      payment_date: Paid on
-      payment_note: Note (optional)
-      save_payment: Save payment
+      broken_year_paid: "You paid %{amount} early toward a zakat year that didn't complete (your wealth fell below the nisab). In the Shafi'i school it counts as voluntary charity (sadaqah)."
+      pay: Pay zakat
+      payments_title: Payments this year
       to_pay: Zakat to pay
       estimated: Estimated zakat
       due_now: Due now
@@ -161,7 +209,6 @@ en:
         below_nisab: Below nisab
         paid: Paid in full
       finalize: Review & finalize
-      review: Review accounts
       view_statement: View this year
       wealth: Zakatable wealth
       nisab: "Nisab · %{metal}"
@@ -173,6 +220,8 @@ en:
       since: "Since %{date}"
       set_start: Set when you reached the nisab
     help:
+      read_more: Click for the full explanation.
+      open_guide: Open the zakat guide
       left_to_pay: >-
         This year's zakat at today's values, minus what you've already paid. Payments made early count, and if your
         wealth or the gold price changes before the due date, this updates.
@@ -194,6 +243,7 @@ en:
     show:
       title: Zakat
       settings: Settings
+      guide: How it works
       start_review: Yearly review
       needs_review:
         one: 1 account needs a purpose. Set it in the yearly review.
@@ -206,10 +256,16 @@ en:
         paid: Paid
         remaining: "%{amount} left"
         provisional: Provisional
+        recorded_unpaid: Recorded unpaid
+    guides:
+      show:
+        page_title: Zakat guide
     setups:
       edit:
         title: Zakat settings
         subtitle: A few choices that shape your calculation. You can change them at any time.
+        guide: How Sure calculates zakat
+        learn_more: Learn more
         madhhab:
           label: School of jurisprudence
           hint: more schools are planned
@@ -219,8 +275,15 @@ en:
             Silver gives a lower threshold, which more scholars recommend as better for the poor. Gold gives a higher
             threshold.
           options:
-            silver: Silver (595 g)
-            gold: Gold (85 g)
+            silver: Silver
+            gold: Gold
+            lower: Whichever is lower (gold or silver)
+        nisab_standard:
+          label: Nisab weight
+          hint: The two standards differ only in how much the historical dinar and dirham weighed.
+          options:
+            standard: 85 g gold / 595 g silver (Qaradawi, AAOIFI, ZATCA)
+            tola: 87.48 g gold / 612.36 g silver (South Asian tola, NZF)
         currency:
           label: Currency for zakat
         live:
@@ -294,6 +357,11 @@ en:
       show:
         title: "Zakat for %{year} AH"
         subtitle: "Finalized on %{date} · %{madhhab}"
+        subtitle_recorded: "Recorded on its due date, %{date} · %{madhhab}"
+        recorded_unpaid:
+          title: Recorded because it was not paid
+          body: "This year's zakat fell due on %{date} and was not paid, so it was recorded with that day's balances and prices. It stays owed until it is paid."
+        how: How was this calculated?
         to_pay: To pay
         to_pay_estimated: To pay (estimated)
         at_finalizing: "%{amount} when you finalized. It follows your balances until the due date."
@@ -309,10 +377,8 @@ en:
         purification: Interest to give away
         purification_hint: Not zakat. Give it away separately.
         payments: Payments
-        amount: "Amount (%{currency})"
-        paid_on: Paid on
-        note: Note (optional)
-        add_payment: Record payment
+        add_payment: Record a payment
+        no_payments: No payments recorded yet.
         delete_payment: Remove
         delete_confirm: Remove this payment?
         snapshot: How this was calculated
@@ -349,10 +415,65 @@ en:
         due_now:
           title: Your zakat is due
           body: "Your zakat year completed on %{date}. Review and finalize to pay %{amount}."
+        overdue:
+          title: You still have unpaid zakat
+          body: "The zakat that fell due on %{date} still has %{amount} to pay. It stays owed until it is paid."
     account_settings:
       update:
         success: "%{name} updated."
     payments:
+      new:
+        title: Pay zakat
+        accounts:
+          toggle: Accounts
+          title: Accounts in this zakat
+          close: Close accounts
+        progress: Payment steps
+        steps:
+          amount: Amount
+          date: Date
+          review: Review
+        amount:
+          title: How much did you give?
+          left: "%{remaining} left of %{total} this year"
+          full: Full amount
+          due_now: Due now only
+          other: Another amount
+          label: "Amount (%{currency})"
+          invalid: Enter an amount above zero.
+        date:
+          title: When did you give it?
+          label: Date
+          note: Note (optional)
+          note_placeholder: e.g. Local mosque
+          invalid: Choose a date that isn't in the future.
+        review:
+          title: Check and record
+          amount: Amount
+          date: Date
+          note: Note
+          left: Left to pay after this
+          extra: "%{amount} more than what's left. The extra counts as voluntary charity (sadaqah)."
+        cancel: Cancel
+        back: Back
+        next:
+          amount: Next
+          date: Review
+        submit: Record
+      accounts:
+        include: "Count %{name}"
+        holdings:
+          one: 1 holding
+          other: "%{count} holdings"
+        cash: Cash
+        adjusted: Changed by you
+        total: This year's zakat
+        paid: Already paid
+      created:
+        title: "%{amount} recorded"
+        left: "%{amount} left to pay this year."
+        paid_in_full: This year's zakat is fully paid.
+        done: Done
       create:
         success: Payment recorded.
         no_year: Your wealth is below the nisab, so there's no zakat year to pay toward yet.

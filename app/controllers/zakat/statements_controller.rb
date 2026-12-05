@@ -8,10 +8,6 @@ class Zakat::StatementsController < ApplicationController
     @statement.settle!
     @total = @statement.total_to_pay
     @payments = @statement.year_payments.chronological
-    # Built detached from the association so the blank form object is not
-    # counted in the statement's paid total.
-    remaining = @statement.remaining_amount(@total)
-    @payment = ZakatPayment.new(paid_on: Date.current, amount: remaining.positive? ? remaining : nil)
     @breadcrumbs = zakat_breadcrumbs([ t("zakat.statements.show.title", year: @statement.hijri_year), nil ])
   end
 end

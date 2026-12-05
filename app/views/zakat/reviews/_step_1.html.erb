@@ -7,7 +7,7 @@
     <p class="text-sm text-secondary"><%= t("zakat.reviews.step_1.empty") %></p>
   <% else %>
     <%= form_with url: zakat_review_path, method: :patch, class: "space-y-4" do %>
-      <ul class="divide-y divide-primary">
+      <ul class="[&>*+*]:border-t [&>*+*]:border-primary">
         <% @accounts.each do |account| %>
           <% classifier = Zakat::Classifier.new(account) %>
           <% setting = account.zakat_setting %>

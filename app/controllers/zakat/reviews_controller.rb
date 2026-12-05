@@ -13,27 +13,28 @@ class Zakat::ReviewsController < ApplicationController
     @step = params[:step].to_i.clamp(STEPS.min, STEPS.max)
     @calculator = Zakat::Calculator.new(user: Current.user, profile: @profile)
     @accounts = @calculator.accounts
-    @result = @calculator.call if @step > 1
-    @existing_statement = Current.user.zakat_statements.find_by(hijri_year: Zakat::Hijri.from_date(Date.current).year)
+    if @step > 1
+      @result = @calculator.call
+      @existing_statement = statement_for(@result)
+    end
     @breadcrumbs = zakat_breadcrumbs([ t("zakat.reviews.show.title"), nil ])
   end
 
-  # Saves the purposes chosen in step 1.
+  # Saves the purposes chosen in step 1. Valid accounts are saved even when
+  # another one is rejected; the rejected ones are named in the alert.
   def update
     accounts = Zakat::Calculator.new(user: Current.user, profile: @profile).accounts.index_by(&:id)
     errors = []
 
-    ZakatAccountSetting.transaction do
-      settings_params(accounts.keys).each do |account_id, attrs|
-        account = accounts[account_id] or next
-        setting = account.zakat_setting || account.build_zakat_setting
-        setting.assign_attributes(
-          purpose: attrs[:purpose],
-          metal_grams: attrs[:metal_grams].presence,
-          metal_purity: attrs[:metal_purity].presence
-        )
-        errors << account.name unless setting.save
-      end
+    settings_params(accounts.keys).each do |account_id, attrs|
+      account = accounts[account_id] or next
+      setting = account.zakat_setting || account.build_zakat_setting
+      setting.assign_attributes(
+        purpose: attrs[:purpose],
+        metal_grams: attrs[:metal_grams].presence,
+        metal_purity: attrs[:metal_purity].presence
+      )
+      errors << account.name unless setting.save
     end
 
     if errors.any?
@@ -43,9 +44,9 @@ class Zakat::ReviewsController < ApplicationController
     end
   end
 
-  # Finalizes this Hijri year's statement. The user may adjust the "due now"
-  # amount inline on step 3; it is saved as the statement's due amount while
-  # the calculated figure stays in the snapshot.
+  # Finalizes the statement for the zakat year on screen. The user may
+  # adjust the "due now" amount inline on step 3; it is saved as the
+  # statement's due amount while the calculated figure stays in the snapshot.
   def create
     due_amount = nil
     if params.key?(:due_amount)
@@ -57,14 +58,24 @@ class Zakat::ReviewsController < ApplicationController
     if result.incomplete?
       return redirect_to zakat_review_path(step: 2), alert: t(".incomplete")
     end
+    return redirect_to zakat_path, alert: t(".already_finalized") if statement_for(result)
 
     statement = ZakatStatement.record!(user: Current.user, result: result, due_amount: due_amount)
     redirect_to zakat_statement_path(statement), notice: t(".success")
-  rescue ActiveRecord::RecordInvalid
+  rescue ActiveRecord::RecordNotUnique
+    # Finalized by a concurrent request.
     redirect_to zakat_path, alert: t(".already_finalized")
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_to zakat_review_path(step: 3), alert: e.record.errors.full_messages.to_sentence
   end
 
   private
+    # The user's own statement for the year; a system record of an unpaid
+    # year does not count, and finalizing replaces it.
+    def statement_for(result)
+      Current.user.zakat_statements.finalized_by_user.find_by(hawl_due_on: result.hawl.completes_on || result.as_of)
+    end
+
     # A finite, non-negative number with at most 2 decimals, or nil.
     def parse_amount(raw)
       value = BigDecimal(raw.to_s.strip.delete(","))

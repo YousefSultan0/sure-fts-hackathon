@@ -7,10 +7,15 @@
     <%= render DS::Pill.new(label: t("zakat.madhhabs.#{@result.madhhab}"), tone: :green, size: :md) %>
     <%= render DS::Pill.new(label: t("shared.preview"), size: :md) %>
     <div class="ml-auto flex items-center gap-2">
+      <%= render DS::Link.new(text: t(".guide"), variant: "ghost", size: "sm", icon: "book-open", href: zakat_guide_path) %>
       <%= render DS::Link.new(text: t(".settings"), variant: "ghost", size: "sm", icon: "settings", href: edit_zakat_setup_path) %>
       <%= render DS::Link.new(text: t(".start_review"), variant: "outline", size: "sm", icon: "list-checks", href: zakat_review_path(step: 1)) %>
     </div>
   </header>
+
+  <% if @unpaid_years.any? %>
+    <%= render "zakat/unpaid_years", statements: @unpaid_years %>
+  <% end %>
 
   <% if @result.incomplete? %>
     <%= render DS::Alert.new(variant: :warning, message: t(".incomplete")) %>
@@ -35,12 +40,13 @@
   <% if @statements.any? %>
     <%= render DS::Card.new(data: { zakat_reveal_target: "card" }) do %>
       <h2 class="text-sm font-medium text-primary mb-2"><%= t(".statements.title") %></h2>
-      <ul class="divide-y divide-primary">
+      <ul class="[&>*+*]:border-t [&>*+*]:border-primary">
         <% @statements.each do |statement| %>
           <li class="py-2 flex flex-wrap items-center gap-2 text-sm">
             <% total = zakat_statement_total(statement, @result) %>
             <%= link_to t(".statements.year", year: statement.hijri_year), zakat_statement_path(statement), class: "font-medium text-primary hover:underline" %>
             <% if statement.provisional? %><%= render DS::Pill.new(label: t(".statements.provisional"), tone: :gray) %><% end %>
+            <% if statement.auto_recorded? %><%= render DS::Pill.new(label: t(".statements.recorded_unpaid"), tone: :gray) %><% end %>
             <span class="ml-auto tabular-nums privacy-sensitive"><%= zakat_money(total, statement.currency) %></span>
             <%= render DS::Pill.new(
               label: statement.paid_in_full?(total) ? t(".statements.paid") : t(".statements.remaining", amount: zakat_money(statement.remaining_amount(total), statement.currency)),

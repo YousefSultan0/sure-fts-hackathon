@@ -65,3 +65,6 @@ pin "utils/sankey_labels", to: "utils/sankey_labels.mjs"
 pin "utils/dialog_click_outside", to: "utils/dialog_click_outside.mjs"
 pin "utils/sankey_align", to: "utils/sankey_align.mjs"
 pin "utils/sankey_subcategories", to: "utils/sankey_subcategories.mjs"
+# Motion (motion.dev, the vanilla build of Framer Motion): spring animations
+# for the zakat pay wizard. Loaded on demand, not preloaded on every page.
+pin "motion", preload: false # @14.14.0

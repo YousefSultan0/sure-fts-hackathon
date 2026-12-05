@@ -55,9 +55,9 @@ export default class extends Controller {
   // y-axis domain tuning. Both are relative to the data, so the scale is
   // resolution-independent: a chart looks the same on a phone and a 4K
   // display — only pixel density changes.
-  _yAxisPadding = 0.12;      // breathing room above and below the series
-  _yAxisMinRelSpan = 0.015;  // smallest movement allowed to fill the chart,
-                             // as a fraction of the average balance  
+  _yAxisPadding = 0.12; // breathing room above and below the series
+  _yAxisMinRelSpan = 0.015; // smallest movement allowed to fill the chart,
+  // as a fraction of the average balance
 
   connect() {
     this._install();
@@ -102,7 +102,9 @@ export default class extends Controller {
     this._rememberInitialContainerSize();
     this._draw();
     this._settledResize?.drew();
-    this.element.dispatchEvent(new CustomEvent("time-series-chart:drawn", { bubbles: true }));
+    this.element.dispatchEvent(
+      new CustomEvent("time-series-chart:drawn", { bubbles: true }),
+    );
   }
 
   _normalizeDataPoints() {
@@ -411,7 +413,9 @@ export default class extends Controller {
       .attr("dy", "0em")
       // While the chart is stretched (utils/settled_resize), each date keeps its
       // distance from its own edge.
-      .attr("data-settled-resize-edge", (_d, i) => (i === 0 ? "left" : "right"));
+      .attr("data-settled-resize-edge", (_d, i) =>
+        i === 0 ? "left" : "right",
+      );
   }
 
   _drawGradientBelowTrendline() {

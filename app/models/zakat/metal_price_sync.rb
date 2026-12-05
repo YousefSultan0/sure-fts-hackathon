@@ -14,19 +14,31 @@ class Zakat::MetalPriceSync
   HISTORY_DAYS = Zakat::Rules::Shafii::HAWL_DAYS * 2
   RECENT_DAYS = 30
   MAX_FETCHES_PER_RUN = 40
+  # A stored price this recent is fresh enough for a page: the daily file
+  # is usually dated the day before, and the daily job keeps it current.
+  FRESH_DAYS = 2
+  # After a failed fetch, pages wait this long before trying again, so a
+  # feed outage does not slow every page view.
+  RETRY_AFTER = 15.minutes
 
   def self.currencies_in_use
     ZakatProfile.distinct.pluck(:currency).presence || [ "USD" ]
   end
 
-  # Makes sure today's price exists before a page shows the nisab: a quick
+  # Makes sure a recent price exists before a page shows the nisab: a quick
   # fetch of the latest prices only (history is left to the daily job).
   # Never raises; a page without fresh prices still shows the last stored ones.
   def self.ensure_fresh!(profile)
     return if profile.gold_price_per_gram.present? && profile.silver_price_per_gram.present?
-    return if ExchangeRate.exists?(from_currency: "XAU", to_currency: profile.currency, date: Date.current)
+    return if ExchangeRate.where(from_currency: "XAU", to_currency: profile.currency)
+                          .where(date: (Date.current - FRESH_DAYS)..).exists?
 
-    new(currencies: [ profile.currency ], backfill: false).run
+    failed_key = "zakat-metal-prices-failed:#{profile.currency}"
+    return if Rails.cache.read(failed_key)
+
+    written = new(currencies: [ profile.currency ], backfill: false).run
+    Rails.cache.write(failed_key, true, expires_in: RETRY_AFTER) if written.zero?
+    written
   rescue StandardError => e
     Rails.logger.warn("[Zakat::MetalPriceSync] ensure_fresh! failed: #{e.class}: #{e.message}")
     nil

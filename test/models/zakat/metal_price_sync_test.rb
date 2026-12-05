@@ -71,4 +71,18 @@ class Zakat::MetalPriceSyncTest < ActiveSupport::TestCase
 
     assert_equal 0, Zakat::MetalPriceSync.new(currencies: [ "USD" ], feed: feed).run
   end
+
+  test "a page does not fetch when yesterday's price is stored" do
+    ExchangeRate.create!(from_currency: "XAU", to_currency: "USD", date: Date.current - 1, rate: 3_000)
+    Zakat::MetalPriceSync.any_instance.expects(:run).never
+
+    Zakat::MetalPriceSync.ensure_fresh!(@profile)
+  end
+
+  test "after a failed fetch, pages wait before trying again" do
+    Zakat::MetalPriceSync.any_instance.expects(:run).returns(0)
+    Rails.cache.expects(:write).with("zakat-metal-prices-failed:USD", true, expires_in: Zakat::MetalPriceSync::RETRY_AFTER)
+
+    Zakat::MetalPriceSync.ensure_fresh!(@profile)
+  end
 end

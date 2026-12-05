@@ -11,7 +11,8 @@ class ZakatController < ApplicationController
     Zakat::Summary.record(Current.user, @result)
     @statements = Current.user.zakat_statements.recent.limit(10).to_a
     @statements.each(&:settle!)
-    @current_statement = @statements.find { |s| s.hijri_year == Zakat::Hijri.from_date(Date.current).year }
+    @current_statement = @statements.find { |s| s.hawl_due_on == @result.hawl.completes_on && !s.auto_recorded? }
+    @unpaid_years = Zakat::UnpaidYears.new(Current.user).besides(@result)
     @breadcrumbs = zakat_breadcrumbs
   end
 end

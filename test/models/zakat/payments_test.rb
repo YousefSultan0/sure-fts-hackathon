@@ -53,17 +53,22 @@ class Zakat::PaymentsTest < ActiveSupport::TestCase
     assert_equal BigDecimal("275"), result.year_total, "25 on money + 250 on 100 g of gold"
 
     pay(275, due_on: result.hawl.completes_on)
-    assert_equal 0, calculate.remaining
+    assert_equal 0, calculate(for_due_on: result.hawl.completes_on).remaining
+    assert calculate.hawl.running?, "paid in full: the dashboard moves on to the next year"
 
+    # Not finalized, so the year follows the gold price and comes back as due.
     @profile.update!(gold_price_per_gram: 120)
-    assert_equal BigDecimal("50"), calculate.remaining, "100 g x 20 more per gram x 2.5%"
+    reopened = calculate
+    assert_equal result.hawl.completes_on, reopened.hawl.completes_on
+    assert_equal BigDecimal("50"), reopened.remaining, "100 g x 20 more per gram x 2.5%"
   end
 
   test "paying more than this year's zakat shows the extra as charity" do
     cash_account(balances: { 400 => 1_000 })
-    pay(40, due_on: calculate.hawl.completes_on)
+    due_on = calculate.hawl.completes_on
+    pay(40, due_on: due_on)
 
-    result = calculate
+    result = calculate(for_due_on: due_on)
     assert_equal 0, result.remaining
     assert_equal BigDecimal("15"), result.overpaid
   end
@@ -95,8 +100,10 @@ class Zakat::PaymentsTest < ActiveSupport::TestCase
   end
 
   private
-    def calculate
-      Zakat::Calculator.new(user: @user, profile: @profile.reload, as_of: @today).call
+    # for_due_on: a specific zakat year, e.g. one already paid in full (the
+    # dashboard has then moved on to the next year).
+    def calculate(for_due_on: nil)
+      Zakat::Calculator.new(user: @user, profile: @profile.reload, as_of: @today, for_due_on: for_due_on).call
     end
 
     def pay(amount, due_on:, statement: nil)

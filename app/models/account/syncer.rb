@@ -21,9 +21,18 @@ class Account::Syncer
   def perform_post_sync
     account.family.auto_match_transfers!(account: account)
     restate_if_cost_basis_method_changed
+    refresh_zakat
   end
 
   private
+    # New or changed transactions move the owner's wealth against the nisab.
+    def refresh_zakat
+      owner_id = account.owner_id
+      return unless owner_id && ZakatProfile.exists?(user_id: owner_id)
+
+      ZakatRefreshJob.perform_later(owner_id)
+    end
+
     # A method saved while this run was calculating left its figures on the
     # old one, and the form's sync_later folded into this run. Once it has
     # completed, a new sync restates them. Post-sync also runs after a failed

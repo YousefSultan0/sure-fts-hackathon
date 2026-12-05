@@ -11,7 +11,7 @@
                            aria: { label: unread.positive? ? t("layouts.application.notifications_unread", count: unread) : t("layouts.application.notifications") }) do %>
       <%= icon("bell", size: "sm", color: "current") %>
       <% if unread.positive? %>
-        <span class="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full <%= zakat_notification_style(top)[:badge] %> text-[10px] font-medium flex items-center justify-center pointer-events-none"><%= unread > 9 ? "9+" : unread %></span>
+        <span class="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full <%= zakat_notification_style(top)[:badge] %> text-xs font-medium flex items-center justify-center pointer-events-none"><%= unread > 9 ? "9+" : unread %></span>
       <% end %>
     <% end %>
 
@@ -29,7 +29,7 @@
       <% if notifications.empty? %>
         <p class="px-4 py-6 text-sm text-secondary text-center"><%= t("zakat.notifications.empty") %></p>
       <% else %>
-        <ul class="max-h-96 overflow-y-auto divide-y divide-primary">
+        <ul class="max-h-96 overflow-y-auto [&>*+*]:border-t [&>*+*]:border-primary">
           <% notifications.each do |notification| %>
             <% style = zakat_notification_style(notification.priority) %>
             <li class="border-l-2 <%= notification.read? ? "border-transparent" : style[:accent] %>">
@@ -44,9 +44,9 @@
                     <%= notification.title %>
                     <% unless notification.read? %><span class="w-1.5 h-1.5 rounded-full <%= style[:dot] %> shrink-0" aria-hidden="true"></span><% end %>
                   </span>
-                  <span class="block text-[10px] font-semibold uppercase tracking-wide <%= notification.read? ? "text-subdued" : style[:label] %>"><%= zakat_notification_label(notification) %></span>
+                  <span class="block text-xs font-semibold uppercase tracking-wide <%= notification.read? ? "text-subdued" : style[:label] %>"><%= zakat_notification_label(notification) %></span>
                   <span class="block text-xs text-secondary line-clamp-2"><%= notification.body %></span>
-                  <span class="block text-[11px] text-subdued mt-0.5"><%= t("zakat.notifications.ago", time: time_ago_in_words(notification.created_at)) %></span>
+                  <span class="block text-xs text-subdued mt-0.5"><%= t("zakat.notifications.ago", time: time_ago_in_words(notification.created_at)) %></span>
                 </span>
               <% end %>
             </li>

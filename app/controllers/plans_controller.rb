@@ -25,18 +25,19 @@ class PlansController < ApplicationController
                                      .count
 
     @zakat_profile = Current.user.zakat_profile
-    @zakat_result = zakat_summary(@zakat_profile)
+    @zakat_summary = zakat_summary(@zakat_profile)
 
     @breadcrumbs = [ [ t("breadcrumbs.home"), root_path ], [ t("breadcrumbs.plan"), nil ] ]
   end
 
   private
-    # The zakat card is a summary: a failure there must not take the rest of
-    # the Plan hub down, so it degrades to a link to the dashboard.
+    # The zakat card shows the same cached snapshot as the home dashboard
+    # tile. A failure there must not take the rest of the Plan hub down, so
+    # it degrades to a link to the dashboard.
     def zakat_summary(profile)
       return nil unless profile
 
-      Zakat::Calculator.new(user: Current.user, profile: profile).call
+      Zakat::Summary.for(Current.user)
     rescue StandardError => e
       Rails.logger.error("[Plan] zakat summary failed: #{e.class}: #{e.message}")
       nil

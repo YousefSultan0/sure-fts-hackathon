@@ -5,10 +5,10 @@
   <%= render DS::Card.new(data: { zakat_reveal_target: "card" }) do %>
     <div class="flex items-center gap-1.5">
       <h2 class="text-sm font-medium text-primary"><%= t("zakat.purification.title") %></h2>
-      <%= zakat_help(t("zakat.purification.body")) %>
+      <%= zakat_help(t("zakat.purification.body"), guide: "interest") %>
       <span class="ml-auto text-sm font-medium tabular-nums privacy-sensitive"><%= zakat_money(purification[:total], result.currency) %></span>
     </div>
-    <ul class="divide-y divide-primary mt-2">
+    <ul class="[&>*+*]:border-t [&>*+*]:border-primary mt-2">
       <% purification[:entries].first(5).each do |row| %>
         <li class="py-1.5 flex items-center gap-2 text-xs">
           <span class="text-subdued w-20 shrink-0"><%= l(row[:entry].date, format: :short) %></span>

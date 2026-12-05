@@ -50,14 +50,22 @@ export default class extends Controller {
   }
 
   collapsed() {
-    return { height: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: 0 };
+    return {
+      height: "0px",
+      paddingTop: "0px",
+      paddingBottom: "0px",
+      opacity: 0,
+    };
   }
 
   run(keyframes, onFinish) {
     const content = this.contentTarget;
     content.style.overflow = "hidden";
     content.style.boxSizing = "border-box";
-    this.animation = content.animate(keyframes, { duration: DURATION.short, easing: EASE_OUT });
+    this.animation = content.animate(keyframes, {
+      duration: DURATION.short,
+      easing: EASE_OUT,
+    });
     this.animation.onfinish = () => {
       content.style.overflow = "";
       this.animation = null;

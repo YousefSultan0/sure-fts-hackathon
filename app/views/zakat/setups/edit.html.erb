@@ -4,13 +4,13 @@
       <h1 class="text-2xl font-semibold text-primary"><%= t(".title") %></h1>
       <%= render DS::Pill.new(label: t("shared.preview"), size: :md) %>
     </div>
-    <p class="text-sm text-secondary mt-1"><%= t(".subtitle") %></p>
+    <p class="text-sm text-secondary mt-1"><%= t(".subtitle") %> <%= link_to t(".guide"), zakat_guide_path, class: "text-link underline underline-offset-2" %></p>
   </header>
 
   <%= render DS::Card.new do %>
     <div class="flex flex-wrap items-start gap-3">
       <div class="min-w-0">
-        <h2 class="flex items-center gap-1.5 text-sm font-medium text-primary"><%= t(".live.title") %> <%= zakat_help(t(".live.help")) %></h2>
+        <h2 class="flex items-center gap-1.5 text-sm font-medium text-primary"><%= t(".live.title") %> <%= zakat_help(t(".live.help"), guide: "prices") %></h2>
         <p class="text-xs text-subdued mt-0.5">
           <%= @market[:as_of] ? t(".live.as_of", date: l(@market[:as_of], format: :long)) : t(".live.none") %>
         </p>
@@ -50,7 +50,14 @@
         <%= f.select :nisab_basis,
                      ZakatProfile::NISAB_BASES.map { |basis| [ t(".nisab_basis.options.#{basis}"), basis ] },
                      { label: t(".nisab_basis.label") } %>
-        <p class="mt-1.5 text-xs text-subdued"><%= t(".nisab_basis.hint") %></p>
+        <p class="mt-1.5 text-xs text-subdued"><%= t(".nisab_basis.hint") %> <%= link_to t(".learn_more"), zakat_guide_path(anchor: "nisab"), class: "text-link underline underline-offset-2" %></p>
+      </div>
+
+      <div>
+        <%= f.select :nisab_standard,
+                     ZakatProfile::NISAB_STANDARDS.keys.map { |key| [ t(".nisab_standard.options.#{key}"), key ] },
+                     { label: t(".nisab_standard.label") } %>
+        <p class="mt-1.5 text-xs text-subdued"><%= t(".nisab_standard.hint") %> <%= link_to t(".learn_more"), zakat_guide_path(anchor: "nisab"), class: "text-link underline underline-offset-2" %></p>
       </div>
 
       <div>
@@ -71,7 +78,7 @@
 
       <div>
         <%= f.date_field :hawl_start_override, max: Date.current, label: t(".hawl_start.label") %>
-        <p class="mt-1.5 text-xs text-subdued"><%= t(".hawl_start.hint") %></p>
+        <p class="mt-1.5 text-xs text-subdued"><%= t(".hawl_start.hint") %> <%= link_to t(".learn_more"), zakat_guide_path(anchor: "zakat-year"), class: "text-link underline underline-offset-2" %></p>
       </div>
 
       <div class="flex items-center justify-between gap-4">

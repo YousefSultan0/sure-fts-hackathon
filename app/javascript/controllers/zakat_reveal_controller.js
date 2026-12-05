@@ -22,8 +22,16 @@ export default class extends Controller {
     if (firstRenderOfVisit()) {
       this.cardTargets.forEach((card, index) => {
         card.animate(
-          [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }],
-          { duration: DURATION.entrance, delay: Math.min(index * 45, 270), easing: EASE_OUT, fill: "backwards" },
+          [
+            { opacity: 0, transform: "translateY(6px)" },
+            { opacity: 1, transform: "none" },
+          ],
+          {
+            duration: DURATION.entrance,
+            delay: Math.min(index * 45, 270),
+            easing: EASE_OUT,
+            fill: "backwards",
+          },
         );
       });
       markVisitRendered();
@@ -46,10 +54,13 @@ export default class extends Controller {
       const total = Number.parseFloat(arc.getAttribute("stroke-dasharray"));
       const offset = arc.getAttribute("stroke-dashoffset") || "0";
       if (!Number.isFinite(total)) return;
-      arc.animate([{ strokeDashoffset: `${total}` }, { strokeDashoffset: offset }], {
-        duration: DURATION.medium,
-        easing: EASE_OUT,
-      });
+      arc.animate(
+        [{ strokeDashoffset: `${total}` }, { strokeDashoffset: offset }],
+        {
+          duration: DURATION.medium,
+          easing: EASE_OUT,
+        },
+      );
     });
   }
 }

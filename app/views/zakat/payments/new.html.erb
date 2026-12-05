@@ -1,0 +1,164 @@
+<%# The pay wizard: amount → date → review, one question per step. Steps are
+    switched on the client (zakat-pay-wizard) so going back keeps every value;
+    the form is only sent from the review step.
+
+    Fixed size: every step sits in the same grid cell, so the dialog is as tall
+    as the tallest step on all of them, and optional bits (the custom amount,
+    errors) keep their space while hidden. Nothing resizes as you go. %>
+<% currency = @context[:currency] %>
+<% remaining = @context[:remaining] %>
+<% steps = %w[amount date review] %>
+<% url = @statement ? zakat_statement_payments_path(@statement) : zakat_payments_path %>
+<% full = remaining.positive? %>
+<% field_class = "mt-1 w-full rounded-lg border border-secondary bg-container px-3 py-2 text-base text-primary" %>
+
+<%= render DS::Dialog.new(width: "md", scrollable: false, content_class: "relative", data: { controller: "zakat-pay-wizard",
+                                               zakat_pay_dialog: true,
+                                               zakat_pay_wizard_remaining_value: remaining.round(2).to_f,
+                                               zakat_pay_wizard_currency_value: currency,
+                                               zakat_pay_wizard_today_value: Date.current.iso8601 }) do |dialog| %>
+  <% dialog.with_header(title: t(".title")) do %>
+    <ol class="grid grid-cols-3 gap-2 pt-1" aria-label="<%= t(".progress") %>">
+      <% steps.each_with_index do |step, index| %>
+        <li data-zakat-pay-wizard-target="indicator" class="group/step space-y-1.5" data-state="<%= index.zero? ? "current" : "upcoming" %>">
+          <span class="relative block h-1 rounded-full bg-surface-inset overflow-hidden">
+            <span data-zakat-pay-wizard-target="indicatorFill"
+                  class="absolute inset-0 origin-left rounded-full bg-inverse transition-colors duration-300 group-data-[state=done]/step:bg-success"
+                  style="transform: scaleX(<%= index.zero? ? 1 : 0 %>)"></span>
+          </span>
+          <span class="block text-xs text-subdued transition-colors duration-300 group-data-[state=current]/step:text-primary group-data-[state=current]/step:font-medium">
+            <%= t(".steps.#{step}") %>
+          </span>
+        </li>
+      <% end %>
+    </ol>
+  <% end %>
+
+  <%= form_with model: @payment, url: url, class: "px-4 flex flex-col grow",
+                data: { zakat_pay_wizard_target: "form", action: "submit->zakat-pay-wizard#submit keydown.enter->zakat-pay-wizard#enter" } do |f| %>
+    <%= f.hidden_field :amount, data: { zakat_pay_wizard_target: "amount" } %>
+
+    <% if @payment.errors.any? %>
+      <%= render DS::Alert.new(variant: :error, message: @payment.errors.full_messages.to_sentence) %>
+    <% end %>
+
+    <p class="sr-only" aria-live="polite" data-zakat-pay-wizard-target="announcer"></p>
+
+    <%# All steps share one grid cell; -mx-1 px-1 leaves room for focus rings
+        while the sliding steps are clipped at the sides. %>
+    <div class="grid -mx-1 px-1 overflow-x-clip">
+      <%# Step 1: amount %>
+      <section data-zakat-pay-wizard-target="step" class="col-start-1 row-start-1 space-y-4">
+        <div data-animate-item>
+          <h3 class="text-base font-medium text-primary outline-none" tabindex="-1"><%= t(".amount.title") %></h3>
+          <p class="text-sm text-secondary mt-0.5 privacy-sensitive" data-zakat-pay-wizard-target="leftText"
+             data-template="<%= t(".amount.left", remaining: "__REMAINING__", total: "__TOTAL__") %>">
+            <%= t(".amount.left", remaining: zakat_money(remaining, currency), total: zakat_money(@context[:total], currency)) %>
+          </p>
+        </div>
+
+        <div class="space-y-2" role="radiogroup">
+          <% options = [] %>
+          <% options << [ "full", t(".amount.full"), remaining ] if full %>
+          <% options << [ "due_now", t(".amount.due_now"), @context[:due_now] ] if @context[:due_now] %>
+          <% options << [ "other", t(".amount.other"), nil ] %>
+          <% options.each_with_index do |(value, label, amount), index| %>
+            <label data-animate-item data-choice-row="<%= value %>" class="flex items-center gap-3 rounded-lg border border-primary px-4 py-3 cursor-pointer hover:bg-surface-hover has-[:checked]:border-secondary has-[:checked]:bg-surface-inset transition-colors">
+              <input type="radio" name="amount_choice" value="<%= value %>" <%= "checked" if index.zero? %>
+                     data-amount="<%= amount&.round(2) %>" data-action="zakat-pay-wizard#choose"
+                     data-zakat-pay-wizard-target="choice" class="radio shrink-0">
+              <span class="text-sm font-medium text-primary"><%= label %></span>
+              <% if amount %>
+                <span class="ml-auto text-sm tabular-nums text-primary privacy-sensitive" data-choice-amount><%= zakat_money(amount, currency) %></span>
+              <% end %>
+            </label>
+          <% end %>
+        </div>
+
+        <div data-zakat-pay-wizard-target="otherField" class="<%= "invisible" if full %>" <%= "inert" if full %>>
+          <label for="zakat_pay_other_amount" class="text-xs text-secondary"><%= t(".amount.label", currency: currency) %></label>
+          <input id="zakat_pay_other_amount" type="number" inputmode="decimal" step="0.01" min="0.01" autocomplete="off"
+                 value="<%= @payment.amount&.round(2) %>" data-zakat-pay-wizard-target="other"
+                 class="<%= field_class %> tabular-nums">
+          <p class="invisible mt-1.5 text-sm text-destructive" data-zakat-pay-wizard-target="error" data-step-error="0"><%= t(".amount.invalid") %></p>
+        </div>
+      </section>
+
+      <%# Step 2: date and note %>
+      <section data-zakat-pay-wizard-target="step" class="col-start-1 row-start-1 space-y-4 invisible" inert>
+        <h3 data-animate-item class="text-base font-medium text-primary outline-none" tabindex="-1"><%= t(".date.title") %></h3>
+        <div data-animate-item>
+          <%= f.label :paid_on, t(".date.label"), class: "text-xs text-secondary" %>
+          <%= f.date_field :paid_on, max: Date.current, data: { zakat_pay_wizard_target: "date" }, class: field_class %>
+          <p class="invisible mt-1.5 text-sm text-destructive" data-zakat-pay-wizard-target="error" data-step-error="1"><%= t(".date.invalid") %></p>
+        </div>
+        <div data-animate-item>
+          <%= f.label :note, t(".date.note"), class: "text-xs text-secondary" %>
+          <%= f.text_field :note, autocomplete: "off", placeholder: t(".date.note_placeholder"),
+                           data: { zakat_pay_wizard_target: "note" }, class: field_class %>
+        </div>
+      </section>
+
+      <%# Step 3: review %>
+      <section data-zakat-pay-wizard-target="step" class="col-start-1 row-start-1 space-y-4 invisible" inert>
+        <div data-animate-item class="flex items-center gap-2">
+          <h3 class="text-base font-medium text-primary outline-none" tabindex="-1"><%= t(".review.title") %></h3>
+          <% unless @statement %>
+            <%= render DS::Button.new(text: t(".accounts.toggle"), variant: :ghost, size: :sm, icon: "list", class: "ml-auto",
+                                      aria: { controls: "zakat_pay_side" },
+                                      data: { action: "zakat-pay-wizard#toggleSide", zakat_pay_wizard_target: "sideToggle" }) %>
+          <% end %>
+        </div>
+        <dl data-animate-item class="rounded-lg border border-primary [&>*+*]:border-t [&>*+*]:border-primary text-sm">
+          <div class="flex items-center justify-between gap-4 px-4 py-3">
+            <dt class="text-secondary"><%= t(".review.amount") %></dt>
+            <dd class="text-lg font-semibold tabular-nums text-primary privacy-sensitive" data-zakat-pay-wizard-target="reviewAmount"></dd>
+          </div>
+          <div class="flex items-center justify-between gap-4 px-4 py-3">
+            <dt class="text-secondary"><%= t(".review.date") %></dt>
+            <dd class="text-primary" data-zakat-pay-wizard-target="reviewDate"></dd>
+          </div>
+          <div class="flex items-center justify-between gap-4 px-4 py-3">
+            <dt class="text-secondary"><%= t(".review.note") %></dt>
+            <dd class="text-primary truncate" data-zakat-pay-wizard-target="reviewNote"></dd>
+          </div>
+          <div class="flex items-center justify-between gap-4 px-4 py-3">
+            <dt class="text-secondary"><%= t(".review.left") %></dt>
+            <dd class="tabular-nums text-primary privacy-sensitive" data-zakat-pay-wizard-target="reviewLeft"></dd>
+          </div>
+        </dl>
+        <p class="invisible text-sm text-secondary" data-zakat-pay-wizard-target="reviewExtra" data-template="<%= t(".review.extra", amount: "__AMOUNT__") %>">&nbsp;</p>
+      </section>
+    </div>
+
+    <%# Same place on every step: back (or cancel) on the left, the action on the right. %>
+    <div class="mt-auto pt-6 flex items-center gap-2">
+      <%= render DS::Button.new(text: t(".cancel"), variant: :ghost, data: { action: "DS--dialog#close", zakat_pay_wizard_target: "cancel" }) %>
+      <%= render DS::Button.new(text: t(".back"), variant: :ghost, icon: "arrow-left", hidden: true, data: { action: "zakat-pay-wizard#back", zakat_pay_wizard_target: "back" }) %>
+      <div class="ml-auto">
+        <%= render DS::Button.new(text: t(".next.amount"), icon: "arrow-right", icon_position: :right,
+                                  data: { action: "zakat-pay-wizard#next", zakat_pay_wizard_target: "next",
+                                          labels: [ t(".next.amount"), t(".next.date") ].to_json }) %>
+        <%= render DS::Button.new(text: t(".submit"), type: "submit", hidden: true, data: { zakat_pay_wizard_target: "submit" }) %>
+      </div>
+    </div>
+  <% end %>
+
+  <%# The accounts panel, opened beside the dialog on the review step (over
+      it on narrow screens). Outside the wizard's form: its switches are
+      forms of their own. Positioned against the dialog panel, so it moves
+      with it. %>
+  <% unless @statement %>
+    <aside id="zakat_pay_side" data-zakat-pay-wizard-target="side" aria-label="<%= t(".accounts.title") %>" inert
+           class="invisible absolute z-10 flex flex-col bg-container rounded-xl shadow-border-xs p-4 gap-3 max-lg:inset-0 lg:inset-y-0 lg:left-full lg:ml-3 lg:w-96">
+      <div class="flex items-center gap-2">
+        <h3 class="text-sm font-medium text-primary"><%= t(".accounts.title") %></h3>
+        <%= render DS::Button.new(variant: :icon, size: :sm, icon: "x", class: "ml-auto lg:hidden",
+                                  aria_label: t(".accounts.close"), data: { action: "zakat-pay-wizard#toggleSide" }) %>
+      </div>
+      <%= turbo_frame_tag "zakat_pay_accounts", src: accounts_zakat_payments_path, class: "flex flex-col min-h-0 grow" do %>
+        <div class="grow flex items-center justify-center text-subdued"><%= icon("loader-circle", size: "sm", color: "current", class: "animate-spin") %></div>
+      <% end %>
+    </aside>
+  <% end %>
+<% end %>

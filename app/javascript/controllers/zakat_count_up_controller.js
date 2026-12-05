@@ -23,12 +23,17 @@ export default class extends Controller {
     // Remembered per page visit (Turbo swaps <body> on a visit, keeps it on a
     // frame refresh): a new visit counts up from zero, a refresh counts from
     // the value shown a moment ago.
-    const remembered = this.hasKeyValue ? lastValues.get(this.keyValue) : undefined;
-    const previous = remembered?.body === document.body ? remembered.value : undefined;
-    if (this.hasKeyValue) lastValues.set(this.keyValue, { body: document.body, value: target });
+    const remembered = this.hasKeyValue
+      ? lastValues.get(this.keyValue)
+      : undefined;
+    const previous =
+      remembered?.body === document.body ? remembered.value : undefined;
+    if (this.hasKeyValue)
+      lastValues.set(this.keyValue, { body: document.body, value: target });
 
     const from = previous ?? 0;
-    if (prefersReducedMotion() || from === target || !Number.isFinite(target)) return;
+    if (prefersReducedMotion() || from === target || !Number.isFinite(target))
+      return;
 
     this.finalText = this.element.textContent;
     this.lockWidth();
@@ -63,9 +68,16 @@ export default class extends Controller {
 
   formatter() {
     const locale = document.documentElement.lang || undefined;
-    const options = { minimumFractionDigits: this.decimalsValue, maximumFractionDigits: this.decimalsValue };
+    const options = {
+      minimumFractionDigits: this.decimalsValue,
+      maximumFractionDigits: this.decimalsValue,
+    };
     if (this.hasCurrencyValue && this.currencyValue) {
-      return new Intl.NumberFormat(locale, { ...options, style: "currency", currency: this.currencyValue });
+      return new Intl.NumberFormat(locale, {
+        ...options,
+        style: "currency",
+        currency: this.currencyValue,
+      });
     }
     return new Intl.NumberFormat(locale, options);
   }

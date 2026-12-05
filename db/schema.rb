@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -3184,6 +3184,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_140000) do
     t.check_constraint "metal_purity IS NULL OR metal_purity > 0::numeric AND metal_purity <= 1::numeric", name: "chk_zakat_account_settings_purity"
   end
 
+  create_table "zakat_amount_adjustments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "account_id", null: false
+    t.decimal "amount", precision: 19, scale: 4, null: false
+    t.text "note"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_zakat_amount_adjustments_on_account_id", unique: true
+    t.check_constraint "amount <> 0::numeric", name: "chk_zakat_amount_adjustments_amount"
+  end
+
+  create_table "zakat_holding_exclusions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "account_id", null: false
+    t.uuid "security_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "security_id"], name: "index_zakat_holding_exclusions_on_account_id_and_security_id", unique: true
+    t.index ["security_id"], name: "index_zakat_holding_exclusions_on_security_id"
+  end
+
   create_table "zakat_notifications", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "user_id", null: false
     t.string "kind", null: false
@@ -3196,7 +3215,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_140000) do
     t.index ["user_id", "dedup_key"], name: "index_zakat_notifications_on_user_id_and_dedup_key", unique: true
     t.index ["user_id", "read_at"], name: "index_zakat_notifications_on_user_id_and_read_at"
     t.index ["user_id"], name: "index_zakat_notifications_on_user_id"
-    t.check_constraint "kind::text = ANY (ARRAY['nisab_reached'::character varying, 'nisab_lost'::character varying, 'due_soon'::character varying, 'due_now'::character varying]::text[])", name: "chk_zakat_notifications_kind"
+    t.check_constraint "kind::text = ANY (ARRAY['nisab_reached'::character varying, 'nisab_lost'::character varying, 'due_soon'::character varying, 'due_now'::character varying, 'overdue'::character varying]::text[])", name: "chk_zakat_notifications_kind"
   end
 
   create_table "zakat_payments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -3225,9 +3244,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_140000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.boolean "email_notifications", default: true, null: false
+    t.string "nisab_standard", default: "standard", null: false
     t.index ["user_id"], name: "index_zakat_profiles_on_user_id", unique: true
     t.check_constraint "madhhab::text = 'shafii'::text", name: "chk_zakat_profiles_madhhab"
-    t.check_constraint "nisab_basis::text = ANY (ARRAY['gold'::character varying, 'silver'::character varying]::text[])", name: "chk_zakat_profiles_nisab_basis"
+    t.check_constraint "nisab_basis::text = ANY (ARRAY['gold'::character varying, 'silver'::character varying, 'lower'::character varying]::text[])", name: "chk_zakat_profiles_nisab_basis"
+    t.check_constraint "nisab_standard::text = ANY (ARRAY['standard'::character varying, 'tola'::character varying]::text[])", name: "chk_zakat_profiles_nisab_standard"
   end
 
   create_table "zakat_statements", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -3244,9 +3265,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_140000) do
     t.datetime "finalized_at", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.date "hawl_due_on"
+    t.date "hawl_due_on", null: false
     t.datetime "settled_at"
-    t.index ["user_id", "hijri_year"], name: "index_zakat_statements_on_user_id_and_hijri_year", unique: true
+    t.boolean "auto_recorded", default: false, null: false
+    t.index ["user_id", "hawl_due_on"], name: "index_zakat_statements_on_user_id_and_hawl_due_on", unique: true
     t.index ["user_id"], name: "index_zakat_statements_on_user_id"
   end
 
@@ -3464,6 +3486,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_140000) do
   add_foreign_key "wise_accounts", "wise_items", on_delete: :cascade
   add_foreign_key "wise_items", "families"
   add_foreign_key "zakat_account_settings", "accounts"
+  add_foreign_key "zakat_amount_adjustments", "accounts", on_delete: :cascade
+  add_foreign_key "zakat_holding_exclusions", "accounts", on_delete: :cascade
+  add_foreign_key "zakat_holding_exclusions", "securities", on_delete: :cascade
   add_foreign_key "zakat_notifications", "users"
   add_foreign_key "zakat_payments", "users"
   add_foreign_key "zakat_payments", "zakat_statements"

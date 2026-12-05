@@ -12,7 +12,9 @@ class Zakat::SetupsController < ApplicationController
     first_time = @profile.new_record?
 
     if params[:refresh_prices].present?
-      written = Zakat::MetalPriceSync.new(currencies: [ @profile.currency ]).run
+      # Latest prices only: filling history is left to the daily job, so the
+      # button answers within a few seconds.
+      written = Zakat::MetalPriceSync.new(currencies: [ @profile.currency ], backfill: false).run
       return redirect_to edit_zakat_setup_path, (written.positive? ? { notice: t(".prices_refreshed") } : { alert: t(".prices_failed") })
     end
 
@@ -37,6 +39,6 @@ class Zakat::SetupsController < ApplicationController
     end
 
     def profile_params
-      params.require(:zakat_profile).permit(:nisab_basis, :currency, :gold_price_per_gram, :silver_price_per_gram, :hawl_start_override, :email_notifications)
+      params.require(:zakat_profile).permit(:nisab_basis, :nisab_standard, :currency, :gold_price_per_gram, :silver_price_per_gram, :hawl_start_override, :email_notifications)
     end
 end
