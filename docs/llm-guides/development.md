@@ -1,5 +1,46 @@
 # Development and verification
 
+## Agent workflow
+
+Follow this workflow for repository tasks. It supplements, and never overrides,
+[`AGENTS.md`](../../AGENTS.md) or the applicable task guide.
+
+1. **Scope the task.** Identify the requested outcome and acceptance criteria.
+   Ask for clarification when ambiguity could change the behavior or scope.
+2. **Explore before editing.** Read `AGENTS.md`, the architecture guide and the
+   relevant task guide. Trace existing code, tests and conventions; check the
+   working tree so existing changes are preserved. Research external approaches
+   when the task depends on current APIs, libraries or practices.
+3. **Plan proportionally.** Small, clear fixes need no formal plan. For
+   non-trivial, multi-file or higher-risk work, share a concise plan and key
+   assumptions before implementation; resolve decisions that would materially
+   change the result.
+4. **Implement the smallest correct change.** Follow established project
+   patterns, keep the diff focused, and add or update tests and documentation
+   where appropriate. Preserve all repository constraints.
+5. **Verify with feedback loops.** Run focused checks while iterating, then the
+   applicable checks required by this guide and the task-specific guidance.
+   Report failures honestly; do not claim checks passed if they were not run.
+6. **Review and report.** Inspect the final diff, summarize the behavior changed,
+   and list the checks run and any remaining caveats.
+
+### Optional skills
+
+Skills provide task-specific instructions; they supplement but do not override
+repository guidance or replace tests and verification. Use them only when the
+task matches and they are available in the active environment. These references
+do not mean skill files are vendored here: do not fetch, install, copy or commit
+them as part of a task unless explicitly requested.
+
+| Task | Optional skill |
+| --- | --- |
+| UI/UX design work | [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) |
+| A requested code review or separate review pass | [Code Review](https://github.com/awesome-skills/code-review-skill) |
+| Architecture, workflow or code-backed diagrams | Locally available `archify` skill |
+
+When using a skill, continue to follow the applicable repository guides—for
+example, UI work must still follow the [design system guide](design-system.md).
+
 ## Environment and commands
 
 Use the Ruby version in [`.ruby-version`](../../.ruby-version) and dependencies in

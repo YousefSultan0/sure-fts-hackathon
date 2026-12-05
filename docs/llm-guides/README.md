@@ -5,6 +5,7 @@ being changed. These guides hold the detailed conventions and procedures.
 
 | Task | Guide |
 | --- | --- |
+| Work through a repository task with an agent | [Agent workflow](development.md#agent-workflow) |
 | Understand the domain and write Rails code | [Architecture and conventions](architecture.md) |
 | Set up an environment, run checks or prepare a PR | [Development and verification](development.md) |
 | Write behavioral tests and fixtures | [Testing](testing.md) |
