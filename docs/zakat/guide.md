@@ -32,8 +32,8 @@ Both standards express the same ruling: 20 mithqal (مثقال) of gold or 200 d
 
 For your **money** pool, you also choose which metal sets the nisab:
 
-- **Silver** (default): the lower amount, so more people pay. Most cautious for the poor, and the classical default for paper money.
-- **Gold**: a higher threshold, followed by some contemporary scholars.
+- **Silver** (default) uses the value of the selected silver weight. Its monetary threshold depends on the silver price.
+- **Gold** uses the value of the selected gold weight.
 - **Whichever is lower**: Sure compares the two every day and uses the lower one (the position of ZATCA and the Saudi Permanent Committee). Today that is almost always silver.
 
 Your **nisab in money** = grams × the price per gram that day. The Zakat page shows which metal and price were used.
@@ -44,7 +44,7 @@ Being **exactly at** the nisab counts as reaching it.
 
 The zakat year, or hawl (الحول), is **one lunar year: 354 days**. Sure shows dates in both the Hijri and the Gregorian calendar.
 
-**How Sure tracks it.** Sure adds up the balances of all your money-pool accounts for every day of the last two lunar years and compares each day with that day's nisab:
+**How Sure tracks it.** Sure compares daily money balances with the available nisab prices across the recorded account history. Each year falls due 354 days after its start.
 
 - The year **starts** on the first day your money reached the nisab and stayed there.
 - In the Shafi'i school, **if your money falls below the nisab at any point, the year restarts** (انقطاع الحول). The next time you reach the nisab, a new year begins.
@@ -74,7 +74,7 @@ Every account gets a *purpose*, which decides its pool. The defaults are below; 
 | Retirement you can withdraw | Withdrawable | 2.5% of what you could withdraw | Locked |
 | Your home, second home | Personal use | Exempt | Rental, for resale |
 | Rental property | Rental | Exempt (zakat is on the rent once it is in your accounts) | Personal use, for resale |
-| Land or property bought to sell | For resale | 2.5% of market value | — |
+| Land or property bought to sell | Set the purpose to resale | 2.5% of market value under the money-pool rules | Personal use or rental |
 | Car | Personal use | Exempt | For resale |
 | Gold investments (gold ETF, SGB…) | Gold | Gold pool | Leave out |
 | Other assets | Left out until you choose | Depends on what you pick | Cash, resale, gold, silver, jewelry, money owed to you |
@@ -90,10 +90,10 @@ You can describe gold and silver by **weight and purity** instead of value. Sure
 
 **Pure grams = weight × karat ÷ 24.** For example, 120 g of 21k is 120 × 21 ÷ 24 = **105 g** of pure gold.
 
-- **Gold and silver are separate pools** in the Shafi'i school: each is compared with its own nisab (85 g gold, 595 g silver), and they are **not added together** or added to cash to reach a nisab.
+- **Gold and silver are separate pools** in the Shafi'i school: each is compared with its own nisab under your selected weight standard, and they are **not added together** or added to cash to reach a nisab.
 - **Gold bullion, coins and stored jewelry** count. Jewelry you **wear** (حلي مباح مستعمل) is exempt in the Shafi'i school.
 - The value is **pure grams × today's price**, and zakat is 2.5% of that.
-- Gold and silver are entered by hand, so Sure can't read their history. The **yearly review** asks you to confirm you held them for a full year.
+- Check each metal's holding period yourself before finalizing. Sure applies the weight test directly and has no acquisition date or full-year confirmation for metals.
 
 ## Worked example
 
@@ -124,23 +124,23 @@ Prices: gold $120/g, silver $1.50/g. Basis: silver, standard weights. **Nisab = 
 
 ## Paying
 
-Record payments on the Zakat page or in the yearly review. Each payment is linked to the zakat year it belongs to.
+Open **Record a payment** on the Zakat page or a statement. The payment wizard shows the amount, date and review steps. Each payment is linked to the due date of the year it belongs to.
 
 - **Partial payments** add up. *Left to pay* is this year's amount minus everything paid toward it. Deleting a payment restores the balance.
 - **Paying early** (before the year completes) is allowed in the Shafi'i school (تعجيل الزكاة). Your payments count toward the year's total as it changes.
 - **Wealth or prices change after you pay:** the year's amount follows today's values until the due date. If it rises, *Left to pay* shows the difference; if it falls below what you paid, the extra is shown as **paid more than due**.
 - **Your year breaks after an early payment** (you fall below the nisab): the payment can't count as zakat for that year. Sure shows it as voluntary charity (صدقة), not lost.
 - **Changing the amount in the review:** if your scholar or your own records give a different figure, you can edit the amount before saving the statement. Sure keeps both the calculated and the edited amount.
-- **Statements:** each year is saved as a statement with the exact prices, balances and rules used, so the numbers don't change later.
+- **Statements.** An early statement is provisional and can change until settlement on or after its due date. A completed year or an edited due amount locks the statement immediately. An unpaid obligation recorded for a past year stays payable against that year's due date.
 
 ## Prices
 
 Sure updates gold and silver prices every day from free, open sources:
 
-- **[exchange-api](https://github.com/fawazahmed0/exchange-api)** by Fawaz Ahmed (CC0): daily currency, gold and silver rates, including past dates. Sure uses the price of **each day** when it draws your zakat year.
+- **[exchange-api](https://github.com/fawazahmed0/exchange-api)** by Fawaz Ahmed (CC0): daily currency, gold and silver rates, including past dates. The sync requests daily observations for the most recent 30 days and weekly observations further back. The calculation carries available rates between observations.
 - **[gold-api.com](https://gold-api.com)**: today's live spot price.
 
-Prices are per gram of **pure** metal (24k gold, 999 silver). You can override either price in **Zakat settings**, for example to use a local dealer's price. Some organisations, such as NZF, use a dealer's buying price, which is often about 10% below spot. Sure uses the spot price unless you enter your own.
+Prices are per gram of **pure** metal (24k gold, 999 silver). You can override either price in **Zakat settings**, for example to use a local dealer's price. The manual price applies to the historical calculation as well as today. Available market quotes can differ by date or provider.
 
 Accounts in other currencies are converted with Sure's exchange rates on each day.
 
