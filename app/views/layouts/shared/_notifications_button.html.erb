@@ -1,0 +1,61 @@
+<%# Top-bar notifications bell (zakat alerts). Rendered in the desktop header
+    and the mobile top nav, next to the Insights lightbulb. Only for users
+    with the preview flag and a zakat profile, so others pay no query. %>
+<% if Current.user && preview_features_enabled? && Current.user.zakat_profile %>
+  <% notifications = Current.user.zakat_notifications.recent.limit(8).to_a %>
+  <% unread = Current.user.zakat_notifications.unread.count %>
+  <% top = ZakatNotification.top_priority(Current.user.zakat_notifications.unread.to_a) %>
+  <%= render DS::Popover.new(variant: :button, placement: "bottom-end", offset: 8, no_padding: true, max_width: "22rem",
+                             testid: "notifications-popover") do |popover| %>
+    <% popover.with_button(class: "relative inline-flex items-center justify-center w-9 h-9 pointer-coarse:w-11 pointer-coarse:h-11 rounded-lg text-secondary hover:text-primary hover:bg-container-inset-hover transition-colors focus-ring",
+                           aria: { label: unread.positive? ? t("layouts.application.notifications_unread", count: unread) : t("layouts.application.notifications") }) do %>
+      <%= icon("bell", size: "sm", color: "current") %>
+      <% if unread.positive? %>
+        <span class="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full <%= zakat_notification_style(top)[:badge] %> text-xs font-medium flex items-center justify-center pointer-events-none"><%= unread > 9 ? "9+" : unread %></span>
+      <% end %>
+    <% end %>
+
+    <% popover.with_header do %>
+      <div class="flex items-center gap-2 px-4 py-3 w-[22rem] max-w-full">
+        <p class="text-sm font-medium text-primary"><%= t("layouts.application.notifications") %></p>
+        <% if unread.positive? %>
+          <%= button_to t("zakat.notifications.dismiss_all"), read_all_zakat_notifications_path, method: :patch,
+                        form_class: "ml-auto", class: "text-xs text-secondary hover:text-primary hover:underline" %>
+        <% end %>
+      </div>
+    <% end %>
+
+    <% popover.with_custom_content do %>
+      <% if notifications.empty? %>
+        <p class="px-4 py-6 text-sm text-secondary text-center"><%= t("zakat.notifications.empty") %></p>
+      <% else %>
+        <ul class="max-h-96 overflow-y-auto [&>*+*]:border-t [&>*+*]:border-primary">
+          <% notifications.each do |notification| %>
+            <% style = zakat_notification_style(notification.priority) %>
+            <li class="border-l-2 <%= notification.read? ? "border-transparent" : style[:accent] %>">
+              <%# Opening a notification marks it read and goes to the zakat page. %>
+              <%= button_to zakat_notification_path(notification, open: 1), method: :patch,
+                            class: "w-full text-left flex items-start gap-3 px-4 py-3 hover:bg-container-hover focus-ring #{"bg-surface-inset/40" unless notification.read?}" do %>
+                <span class="mt-0.5 w-7 h-7 rounded-lg flex items-center justify-center shrink-0 <%= style[:icon] %> <%= "opacity-60" if notification.read? %>">
+                  <%= icon(zakat_notification_icon(notification), size: "sm", color: "current") %>
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="flex items-center gap-1.5 text-sm <%= notification.read? ? "text-secondary" : "font-medium text-primary" %>">
+                    <%= notification.title %>
+                    <% unless notification.read? %><span class="w-1.5 h-1.5 rounded-full <%= style[:dot] %> shrink-0" aria-hidden="true"></span><% end %>
+                  </span>
+                  <span class="block text-xs font-semibold uppercase tracking-wide <%= notification.read? ? "text-subdued" : style[:label] %>"><%= zakat_notification_label(notification) %></span>
+                  <span class="block text-xs text-secondary line-clamp-2"><%= notification.body %></span>
+                  <span class="block text-xs text-subdued mt-0.5"><%= t("zakat.notifications.ago", time: time_ago_in_words(notification.created_at)) %></span>
+                </span>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      <% end %>
+      <div class="border-t border-tertiary px-4 py-2.5">
+        <%= link_to t("zakat.notifications.open_zakat"), zakat_path, class: "text-xs font-medium text-link underline underline-offset-2" %>
+      </div>
+    <% end %>
+  <% end %>
+<% end %>

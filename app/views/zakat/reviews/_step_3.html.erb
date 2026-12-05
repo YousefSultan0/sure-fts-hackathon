@@ -1,40 +1,49 @@
-<%# Step 3: confirm and freeze this Hijri year's statement. %>
-<% hijri_year = Zakat::Hijri.from_date(Date.current).year %>
+<%# Step 3: confirm and freeze the statement for the zakat year on screen,
+    labelled with the Hijri year it falls due in. "Due now" is editable
+    inline, prefilled with the calculated amount. %>
+<% hijri_year = Zakat::Hijri.from_date(@result.hawl.completes_on || @result.as_of).year %>
+<% calculated_due = ZakatStatement.calculated_due(@result) %>
 <%= render DS::Card.new do %>
   <h2 class="text-sm font-medium text-primary mb-4"><%= t("zakat.reviews.step_3.title", year: hijri_year) %></h2>
 
-  <dl class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
-    <div>
-      <dt class="text-xs text-subdued"><%= t("zakat.reviews.step_3.due") %></dt>
-      <dd class="text-xl font-medium text-primary tabular-nums privacy-sensitive"><%= zakat_money(@result.total_due, @result.currency) %></dd>
-    </div>
-    <div>
-      <dt class="text-xs text-subdued"><%= t("zakat.reviews.step_3.advance") %></dt>
-      <dd class="text-xl font-medium text-primary tabular-nums privacy-sensitive"><%= zakat_money(@result.total_advance, @result.currency) %></dd>
-    </div>
-    <div>
-      <dt class="text-xs text-subdued"><%= t("zakat.reviews.step_3.purification") %></dt>
-      <dd class="text-xl font-medium text-primary tabular-nums privacy-sensitive"><%= zakat_money(@result.purification[:total], @result.currency) %></dd>
-    </div>
-  </dl>
-
-  <% unless @result.hawl.complete? %>
-    <%= render DS::Alert.new(variant: :info, message: t("zakat.reviews.step_3.hawl_not_complete", date: zakat_hijri_with_gregorian(@result.hawl.completes_on))) %>
-  <% end %>
-
-  <% if @existing_statement %>
-    <div class="mt-4">
-      <%= render DS::Alert.new(variant: :info, message: t("zakat.reviews.step_3.already_finalized", year: hijri_year)) %>
-      <div class="mt-3">
-        <%= render DS::Link.new(text: t("zakat.reviews.step_3.view_statement"), variant: "primary", href: zakat_statement_path(@existing_statement)) %>
+  <%= form_with url: zakat_review_path, method: :post, id: "zakat-finalize", class: "space-y-4" do %>
+    <dl class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div>
+        <dt class="flex items-center gap-1.5 text-xs text-subdued">
+          <label for="due_amount"><%= t("zakat.reviews.step_3.due") %></label>
+          <%= zakat_help(t("zakat.reviews.step_3.due_help", amount: zakat_money(calculated_due, @result.currency)), guide: "paying") %>
+        </dt>
+        <dd>
+          <%# Inline-editable amount: reads like the other figures, edits in place. %>
+          <span class="group inline-flex items-baseline gap-1 border-b border-dashed border-secondary focus-within:border-solid focus-within:border-primary">
+            <span class="text-xl font-medium text-subdued"><%= Money::Currency.new(@result.currency).symbol %></span>
+            <%= number_field_tag :due_amount, calculated_due.round(2).to_s("F"), id: "due_amount", min: 0, step: "0.01", required: true,
+                                 inputmode: "decimal", autocomplete: "off", disabled: @existing_statement.present?,
+                                 class: "w-36 bg-transparent border-0 p-0 text-xl font-medium text-primary tabular-nums focus:outline-none focus:ring-0 privacy-sensitive",
+                                 "aria-describedby": "due_amount_hint" %>
+            <span class="text-subdued group-focus-within:text-primary"><%= icon("pencil", size: "xs", color: "current") %></span>
+          </span>
+          <p id="due_amount_hint" class="text-xs text-subdued mt-1"><%= t("zakat.reviews.step_3.due_hint") %></p>
+        </dd>
       </div>
-    </div>
-  <% else %>
-    <%= form_with url: zakat_review_path, method: :post, class: "space-y-4 mt-4" do %>
-      <label class="flex items-start gap-2 text-sm text-primary">
-        <%= check_box_tag :metals_held_full_year, "1", false, class: "mt-0.5" %>
-        <span><%= t("zakat.reviews.step_3.confirm") %></span>
-      </label>
+      <div>
+        <dt class="text-xs text-subdued"><%= t("zakat.reviews.step_3.advance") %></dt>
+        <dd class="text-xl font-medium text-primary tabular-nums privacy-sensitive"><%= zakat_money(@result.hawl.complete? ? @result.total_advance : 0, @result.currency) %></dd>
+      </div>
+      <div>
+        <dt class="text-xs text-subdued"><%= t("zakat.reviews.step_3.purification") %></dt>
+        <dd class="text-xl font-medium text-primary tabular-nums privacy-sensitive"><%= zakat_money(@result.purification[:total], @result.currency) %></dd>
+      </div>
+    </dl>
+
+    <% unless @result.hawl.complete? %>
+      <%= render DS::Alert.new(variant: :info, message: t("zakat.reviews.step_3.hawl_not_complete", date: zakat_hijri_with_gregorian(@result.hawl.completes_on))) %>
+    <% end %>
+
+    <% if @existing_statement %>
+      <%= render DS::Alert.new(variant: :info, message: t("zakat.reviews.step_3.already_finalized", year: hijri_year)) %>
+      <div><%= render DS::Link.new(text: t("zakat.reviews.step_3.view_statement"), variant: "primary", href: zakat_statement_path(@existing_statement)) %></div>
+    <% else %>
       <div class="flex justify-between gap-2">
         <%= render DS::Link.new(text: t("zakat.reviews.back"), variant: "outline", href: zakat_review_path(step: 2)) %>
         <%= render DS::Button.new(text: t("zakat.reviews.step_3.submit"), type: "submit", disabled: @result.incomplete?) %>

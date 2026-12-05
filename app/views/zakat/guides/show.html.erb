@@ -1,0 +1,7 @@
+<%= content_for :page_title, t(".page_title") %>
+
+<%= settings_section do %>
+  <div class="prose prose-sm max-w-none prose-table:text-xs prose-blockquote:not-italic [&_blockquote_p]:before:content-none [&_blockquote_p]:after:content-none [&_h2]:scroll-mt-28 [&_th]:text-left [&_td]:align-top">
+    <%= @guide_content.html_safe %>
+  </div>
+<% end %>

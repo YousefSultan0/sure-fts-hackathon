@@ -1,0 +1,125 @@
+<%# locals: (result:, context:) %>
+<%# The pay wizard's accounts panel: each account's share of this year's
+    zakat and a switch to count it or leave it out (the same setting as
+    "Leave out" on the Zakat page). Changes made by hand on the Zakat page
+    show under the amount. Its data-* values carry the new totals
+    back to the wizard after each switch. %>
+<% currency = context[:currency] %>
+<% shares = result.account_shares.sort_by { |row| [ row[:included] ? 0 : 1, -(row[:zakat] || 0) ] } %>
+<%= turbo_frame_tag "zakat_pay_accounts", class: "flex flex-col min-h-0 grow" do %>
+  <div class="flex flex-col min-h-0 grow" data-zakat-pay-wizard-target="accountsData"
+       data-remaining="<%= context[:remaining].round(2).to_f %>" data-total="<%= context[:total].round(2).to_f %>">
+    <ul class="grow min-h-0 overflow-y-auto -mx-1 px-1 [&>*+*]:border-t [&>*+*]:border-primary">
+      <% shares.each do |row| %>
+        <% account = row[:account] %>
+        <% expandable = row[:included] && row[:holdings].any? %>
+        <li data-animate-item class="transition-opacity duration-200 <%= "opacity-50" unless row[:included] %>">
+          <div class="flex items-center gap-3 py-2.5">
+            <%= content_tag (expandable ? :button : :div),
+                            class: "group/row flex items-center gap-3 min-w-0 grow text-left #{"cursor-pointer rounded-md focus-ring" if expandable}",
+                            type: (expandable ? "button" : nil),
+                            aria: (expandable ? { expanded: "false", controls: "zakat_pay_holdings_#{account.id}" } : nil),
+                            data: (expandable ? { action: "zakat-pay-wizard#expand", account_id: account.id } : nil) do %>
+              <span class="w-7 h-7 rounded-md flex items-center justify-center shrink-0 <%= zakat_pool_chip(row[:pool]) %>">
+                <%= icon(zakat_pool_icon(row[:pool]), size: "xs", color: "current") %>
+              </span>
+              <span class="min-w-0 grow">
+                <span class="flex items-center gap-1 text-sm text-primary">
+                  <span class="truncate"><%= account.name %></span>
+                  <% if expandable %>
+                    <span class="text-subdued shrink-0 transition-transform duration-200 ease-out group-aria-expanded/row:rotate-90"><%= icon("chevron-right", size: "xs", color: "current") %></span>
+                  <% end %>
+                </span>
+                <span class="block text-xs text-subdued truncate privacy-sensitive">
+                  <%= row[:counted] ? zakat_money(row[:counted], currency) : t("zakat.breakdown.missing_rate") %>
+                  <% if expandable %>· <%= t("zakat.payments.accounts.holdings", count: row[:holdings].size) %><% end %>
+                </span>
+                <% if row[:adjusted] && !expandable %>
+                  <span class="block text-xs text-subdued truncate privacy-sensitive" title="<%= row[:adjusted][:note] %>">
+                    <%= zakat_adjustment_label(row[:adjusted][:value], currency, row[:adjusted][:note]) %>
+                  </span>
+                <% end %>
+              </span>
+            <% end %>
+            <span class="text-sm tabular-nums text-primary whitespace-nowrap privacy-sensitive">
+              <%= row[:included] ? zakat_money(row[:zakat], currency) : "—" %>
+            </span>
+            <%= form_with url: zakat_account_path(account), method: :patch,
+                          data: { controller: "auto-submit-form", turbo_frame: "zakat_pay_accounts" } do %>
+              <%= hidden_field_tag :return_to, "pay", id: nil %>
+              <%= render DS::Toggle.new(id: "zakat_pay_include_#{account.id}", name: "include", checked: row[:included],
+                                        "aria-label": t("zakat.payments.accounts.include", name: account.name),
+                                        data: { auto_submit_form_target: "auto", autosubmit_trigger_event: "change" }) %>
+            <% end %>
+          </div>
+
+          <% if expandable %>
+            <%# Its holdings, opened by clicking the account. The cash part has
+                no switch: it is the account itself. Nor has a change made by hand
+                on the Zakat page. %>
+            <div id="zakat_pay_holdings_<%= account.id %>" data-holdings-for="<%= account.id %>" class="overflow-hidden" hidden>
+              <ul class="ml-3.5 mb-2.5 pl-6 border-l border-primary space-y-0.5">
+                <% row[:holdings].each do |holding| %>
+                  <li class="transition-opacity duration-200 <%= "opacity-50" unless holding[:included] %>">
+                    <div class="flex items-center gap-3 py-1.5">
+                      <span class="min-w-0 grow">
+                        <span class="block text-sm text-primary truncate"><%= holding[:name] %></span>
+                        <span class="block text-xs text-subdued truncate privacy-sensitive">
+                          <%= [ (holding[:ticker] if holding[:ticker] != holding[:name]), zakat_money(holding[:value], currency) ].compact.join(" · ") %>
+                        </span>
+                      </span>
+                      <span class="text-xs tabular-nums text-primary whitespace-nowrap privacy-sensitive">
+                        <%= holding[:included] ? zakat_money(holding[:zakat], currency) : "—" %>
+                      </span>
+                      <%= form_with url: holding_zakat_account_path(account, security_id: holding[:security].id), method: :patch,
+                                    data: { controller: "auto-submit-form", turbo_frame: "zakat_pay_accounts" } do %>
+                        <%= render DS::Toggle.new(id: "zakat_pay_holding_#{account.id}_#{holding[:security].id}", name: "include", checked: holding[:included],
+                                                  "aria-label": t("zakat.payments.accounts.include", name: holding[:name]),
+                                                  data: { auto_submit_form_target: "auto", autosubmit_trigger_event: "change" }) %>
+                      <% end %>
+                    </div>
+                  </li>
+                <% end %>
+                <% if row[:cash] %>
+                  <li class="flex items-center gap-3 py-1.5">
+                    <span class="min-w-0 grow">
+                      <span class="block text-sm text-primary"><%= t("zakat.payments.accounts.cash") %></span>
+                      <span class="block text-xs text-subdued privacy-sensitive"><%= zakat_money(row[:cash][:value], currency) %></span>
+                    </span>
+                    <span class="text-xs tabular-nums text-primary whitespace-nowrap privacy-sensitive"><%= zakat_money(row[:cash][:zakat], currency) %></span>
+                    <span class="w-9 shrink-0"></span>
+                  </li>
+                <% end %>
+                <% if row[:adjusted] %>
+                  <li class="flex items-center gap-3 py-1.5">
+                    <span class="min-w-0 grow">
+                      <span class="block text-sm text-primary"><%= t("zakat.payments.accounts.adjusted") %></span>
+                      <span class="block text-xs text-subdued truncate privacy-sensitive" title="<%= row[:adjusted][:note] %>">
+                        <%= zakat_adjustment_label(row[:adjusted][:value], currency, row[:adjusted][:note]) %>
+                      </span>
+                    </span>
+                    <span class="text-xs tabular-nums text-primary whitespace-nowrap privacy-sensitive"><%= zakat_money(row[:adjusted][:zakat], currency) %></span>
+                    <span class="w-9 shrink-0"></span>
+                  </li>
+                <% end %>
+              </ul>
+            </div>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+
+    <dl class="pt-3 mt-1 border-t border-primary space-y-1 text-sm">
+      <div class="flex items-center justify-between">
+        <dt class="text-secondary"><%= t("zakat.payments.accounts.total") %></dt>
+        <dd class="font-medium tabular-nums text-primary privacy-sensitive"><%= zakat_money(context[:total], currency) %></dd>
+      </div>
+      <% if context[:paid].positive? %>
+        <div class="flex items-center justify-between">
+          <dt class="text-secondary"><%= t("zakat.payments.accounts.paid") %></dt>
+          <dd class="tabular-nums text-secondary privacy-sensitive">−<%= zakat_money(context[:paid], currency) %></dd>
+        </div>
+      <% end %>
+    </dl>
+    </div>
+<% end %>

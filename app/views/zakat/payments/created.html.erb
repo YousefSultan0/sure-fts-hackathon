@@ -1,0 +1,23 @@
+<%# Last step of the pay wizard. Closing reloads the page behind it so its
+    figures include the new payment. %>
+<% currency = @context[:currency] %>
+<%= render DS::Dialog.new(width: "md", reload_on_close: true, data: { controller: "zakat-pay-done", zakat_pay_dialog: true }) do |dialog| %>
+  <%# Directly in the dialog's flex column, so `grow` centres it in the
+      height kept from the wizard. %>
+  <div class="grow px-4 flex flex-col items-center justify-center text-center gap-3 py-4">
+    <span data-zakat-pay-done-target="check" class="w-12 h-12 rounded-full flex items-center justify-center bg-success/10 text-success">
+      <%= icon("check", size: "lg", color: "current") %>
+    </span>
+    <div data-animate-item>
+      <h2 class="text-lg font-medium text-primary"><%= t(".title", amount: zakat_money(@payment.amount, currency)) %></h2>
+      <p class="text-sm text-secondary mt-1 privacy-sensitive">
+        <% if @context[:remaining].positive? %>
+          <%= t(".left", amount: zakat_money(@context[:remaining], currency)) %>
+        <% else %>
+          <%= t(".paid_in_full") %>
+        <% end %>
+      </p>
+    </div>
+  </div>
+  <% dialog.with_action(text: t(".done"), full_width: true, data: { action: "DS--dialog#close" }) %>
+<% end %>

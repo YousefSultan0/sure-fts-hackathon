@@ -3,6 +3,10 @@ en:
   layouts:
     application:
       insights: Insights
+      notifications: Notifications
+      notifications_unread:
+        one: Notifications, 1 unread
+        other: "Notifications, %{count} unread"
       privacy_mode: Toggle privacy mode
       resize_left_sidebar: Resize the accounts sidebar
       resize_right_sidebar: Resize the assistant sidebar

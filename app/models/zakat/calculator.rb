@@ -13,10 +13,13 @@ class Zakat::Calculator
 
   attr_reader :user, :profile, :as_of
 
-  def initialize(user:, profile: user.zakat_profile, as_of: Date.current)
+  # for_due_on: calculate the zakat year falling due on that date (a
+  # statement's year) instead of the one the dashboard would show.
+  def initialize(user:, profile: user.zakat_profile, as_of: Date.current, for_due_on: nil)
     @user = user
     @profile = profile
     @as_of = as_of
+    @for_due_on = for_due_on
   end
 
   def rules
@@ -37,20 +40,82 @@ class Zakat::Calculator
                                to: as_of, currencies: accounts.map(&:currency))
     money_holdings = classifiers.select { |c| c.pool == :money }.map { |c| [ c.account, c.value_factor ] }
     tracker = Zakat::HawlTracker.new(holdings: money_holdings, prices: prices, rules: rules,
-                                     nisab_basis: profile.nisab_basis, as_of: as_of,
+                                     nisab_basis: profile.nisab_basis, nisab_grams: profile.nisab_grams, as_of: as_of,
                                      start_override: profile.hawl_start_override)
 
-    items = classifiers.map { |c| line_item(c, prices, tracker.values_on_as_of) }
-    Result.new(
+    balances = balances_on_as_of(tracker)
+    items = classifiers.map { |c| line_item(c, prices, balances) }
+    shared = {
       as_of: as_of, currency: currency, madhhab: rules.name_key, nisab_basis: profile.nisab_basis,
-      rules: rules, prices: price_summary(prices), line_items: items, hawl: tracker.status,
-      purification: purification(prices)
-    )
+      nisab_standard: profile.nisab_standard, nisab_grams_by_metal: profile.nisab_grams,
+      rules: rules, prices: price_summary(prices), line_items: items, purification: purification(prices)
+    }
+    live_due_dates = [ tracker.completed_year&.completes_on, tracker.running_year.completes_on ].compact
+    build = lambda do |hawl|
+      Result.new(**shared, hawl: hawl, paid: paid_toward(hawl),
+                           broken_year_paid: paid_toward_broken_years(live_due_dates))
+    end
+
+    return build.call(year_due_on(tracker, @for_due_on)) if @for_due_on
+
+    # A completed year stays on screen until it is finalized or paid in
+    # full; then the year now running takes its place. An unpaid year that
+    # leaves the screen stays owed (Zakat::UnpaidYears).
+    result = tracker.completed_year && build.call(tracker.completed_year)
+    result = build.call(tracker.running_year) if result.nil? || year_closed?(result)
+    result
   end
 
   private
     def currency
       profile.currency
+    end
+
+    # The year due on that date; when the hawl has since restarted and no
+    # year falls due then, the latest completed year, else the running one.
+    def year_due_on(tracker, due_on)
+      years = [ tracker.completed_year, tracker.running_year ].compact
+      years.find { |hawl| hawl.completes_on == due_on } || years.first
+    end
+
+    # A year the system recorded as unpaid stays on screen: the user can
+    # still review and finalize it.
+    def year_closed?(result)
+      result.remaining.zero? || user.zakat_statements.finalized_by_user.exists?(hawl_due_on: result.hawl.completes_on)
+    end
+
+    # Each account's balance on the calculation date: the money pool's from
+    # the hawl walk, the rest from balance history when the date is in the
+    # past (Account#balance is today's).
+    def balances_on_as_of(tracker)
+      values = tracker.values_on_as_of
+      return values if as_of >= Date.current
+
+      others = accounts.map(&:id) - values.keys
+      return values if others.empty?
+
+      Balance.where(account_id: others, date: ..as_of)
+             .select("DISTINCT ON (account_id) account_id, end_balance, currency")
+             .order(:account_id, date: :desc)
+             .to_h { |b| [ b.account_id, [ b.end_balance.to_d, b.currency ] ] }
+             .merge(values)
+    end
+
+    # Early payments toward a zakat year that never completed: the due date
+    # is still ahead but it is neither the completed year's nor the running
+    # year's (the wealth fell below the nisab, restarting the hawl). In the
+    # Shafi'i school these no longer count as zakat; they stand as voluntary
+    # charity.
+    def paid_toward_broken_years(live_due_dates)
+      user.zakat_payments.where("hawl_due_on > ?", as_of).where.not(hawl_due_on: live_due_dates)
+          .where(paid_on: ..as_of).sum(:amount).to_d
+    end
+
+    # Payments already made toward this zakat year, early ones included.
+    def paid_toward(hawl)
+      return BigDecimal("0") unless hawl.completes_on
+
+      user.zakat_payments.for_hawl(hawl.completes_on).where(paid_on: ..as_of).sum(:amount).to_d
     end
 
     def line_item(classifier, prices, balances_on_date)
@@ -59,9 +124,31 @@ class Zakat::Calculator
       rate = prices.fx(item_currency, as_of)
       value = rate && (amount * rate)
       pool = classifier.pool
+      holdings = holding_rows(account, prices)
+      full_value = value
+      cash_value = holdings.any? && full_value ? [ full_value - holdings.sum(BigDecimal("0")) { |h| h[:value] }, 0 ].max : nil
+
+      # Holdings the user left out are taken off the account's value today.
+      excluded = holdings.reject { |h| h[:included] }.sum(BigDecimal("0")) { |h| h[:value] }
+      value = [ value - excluded, 0 ].max if value && excluded.positive?
+
+      # The user's own change to the account: added, or taken off (never more
+      # than the account holds).
+      adjustment = amount_adjustments[account.id]
+      adjusted_by = BigDecimal("0")
+      adjustment_fx = adjustment && value && prices.fx(account.currency, as_of)
+      if adjustment_fx
+        change = adjustment.amount * adjustment_fx
+        adjusted_by = change.negative? ? -[ -change, [ value, 0 ].max ].min : change
+      end
+      before_adjustment = value
+      value += adjusted_by if adjusted_by.nonzero?
 
       grams = if pool.in?(%i[gold silver])
-        classifier.pure_grams || begin
+        if (pure = classifier.pure_grams)
+          # Grams entered by hand change in proportion to the adjustment.
+          before_adjustment&.positive? && adjusted_by.nonzero? ? pure * (value / before_adjustment) : pure
+        else
           price = prices.per_gram(pool, as_of)
           price && value && (value / price)
         end
@@ -71,12 +158,53 @@ class Zakat::Calculator
         account: account,
         purpose: classifier.purpose,
         pool: pool,
+        home_pool: classifier.home_pool,
+        left_out: classifier.left_out?,
         needs_review: classifier.needs_review?,
         value: value,
-        counted_value: value && pool == :money ? value * classifier.value_factor : nil,
+        # An overdrawn account counts as zero (see HawlTracker#total).
+        counted_value: value && pool == :money ? [ value, 0 ].max * classifier.value_factor : nil,
         grams: grams,
-        missing_rate: value.nil?
+        missing_rate: value.nil?,
+        value_factor: classifier.value_factor,
+        holdings: holdings,
+        # The part of an investment account that is not in a holding (its cash).
+        cash_value: cash_value,
+        adjustment: adjustment,
+        # In the zakat currency: positive added, negative taken off.
+        adjusted_by: adjusted_by
       }
+    end
+
+    # An investment or crypto account's holdings today, in the zakat currency,
+    # each marked included unless the user left it out. Only for today: past
+    # holdings are not kept per day.
+    def holding_rows(account, prices)
+      return [] unless account.accountable_type.in?(%w[Investment Crypto]) && as_of >= Date.current
+
+      fx = prices.fx(account.currency, as_of)
+      return [] unless fx
+
+      left_out = holding_exclusions.fetch(account.id, Set.new)
+      account.current_holdings.includes(:security).filter_map do |holding|
+        amount = holding.amount_in_account_currency(unconvertible: nil)
+        next unless amount
+
+        security = holding.security
+        { security: security, name: security.name.presence || security.ticker, ticker: security.ticker,
+          value: amount.to_d * fx, included: !left_out.include?(holding.security_id) }
+      end
+    end
+
+    def amount_adjustments
+      @amount_adjustments ||= ZakatAmountAdjustment.where(account_id: accounts.map(&:id)).index_by(&:account_id)
+    end
+
+    def holding_exclusions
+      @holding_exclusions ||= ZakatHoldingExclusion.where(account_id: accounts.map(&:id))
+                                                  .pluck(:account_id, :security_id)
+                                                  .group_by(&:first)
+                                                  .transform_values { |pairs| pairs.map(&:last).to_set }
     end
 
     def price_summary(prices)
@@ -84,7 +212,8 @@ class Zakat::Calculator
         gold_per_gram: prices.per_gram(:gold, as_of),
         silver_per_gram: prices.per_gram(:silver, as_of),
         gold_source: prices.source(:gold),
-        silver_source: prices.source(:silver)
+        silver_source: prices.source(:silver),
+        prices_as_of: prices.rate_date(:gold, as_of)
       }
     end
 
@@ -114,18 +243,25 @@ class Zakat::Calculator
 
     # Everything the calculation produced, with the rule outcomes applied.
     class Result
-      attr_reader :as_of, :currency, :madhhab, :nisab_basis, :prices, :line_items, :hawl, :purification
+      attr_reader :as_of, :currency, :madhhab, :nisab_basis, :nisab_standard, :prices, :line_items, :hawl, :purification, :paid,
+                  :broken_year_paid
 
-      def initialize(as_of:, currency:, madhhab:, nisab_basis:, rules:, prices:, line_items:, hawl:, purification:)
+      def initialize(as_of:, currency:, madhhab:, nisab_basis:, rules:, prices:, line_items:, hawl:, purification:,
+                     paid: BigDecimal("0"), nisab_standard: "standard", nisab_grams_by_metal: nil,
+                     broken_year_paid: BigDecimal("0"))
         @as_of = as_of
         @currency = currency
         @madhhab = madhhab
         @nisab_basis = nisab_basis
+        @nisab_standard = nisab_standard
+        @nisab_grams_by_metal = nisab_grams_by_metal || { gold: rules::GOLD_NISAB_GRAMS, silver: rules::SILVER_NISAB_GRAMS }
         @rules = rules
         @prices = prices
         @line_items = line_items
         @hawl = hawl
         @purification = purification
+        @paid = paid
+        @broken_year_paid = broken_year_paid
       end
 
       def rate
@@ -136,12 +272,26 @@ class Zakat::Calculator
         @rules::HAWL_DAYS
       end
 
+      # The metal that sets the money nisab: the chosen one, or for "lower"
+      # whichever gives the lower amount today.
+      def nisab_metal
+        return nisab_basis.to_sym unless nisab_basis == "lower"
+
+        amounts = %i[gold silver].index_with { |metal| metal_nisab_amount(metal) }.compact
+        amounts.min_by { |_, amount| amount }&.first || :silver
+      end
+
       def nisab_grams
-        nisab_basis == "gold" ? @rules::GOLD_NISAB_GRAMS : @rules::SILVER_NISAB_GRAMS
+        @nisab_grams_by_metal.fetch(nisab_metal)
+      end
+
+      def metal_nisab_amount(metal)
+        price = prices[:"#{metal}_per_gram"]
+        price && (@nisab_grams_by_metal.fetch(metal) * price)
       end
 
       def nisab_amount
-        price = nisab_basis == "gold" ? prices[:gold_per_gram] : prices[:silver_per_gram]
+        price = prices[:"#{nisab_metal}_per_gram"]
         price && (nisab_grams * price)
       end
 
@@ -152,8 +302,47 @@ class Zakat::Calculator
           (metal_grams(:silver).positive? && prices[:silver_per_gram].nil?)
       end
 
+      # One row per account that can count toward this year's zakat, for the
+      # pay wizard's accounts panel: what it counts for and its share of
+      # year_total. Accounts the user left out are listed too, with no share,
+      # so they can be counted again. Shares add up to year_total.
+      def account_shares
+        line_items.filter_map do |item|
+          pool = item[:left_out] ? item[:home_pool] : item[:pool]
+          next unless pool.in?(%i[money gold silver])
+
+          counted = if item[:left_out]
+            item[:value] && [ item[:value], 0 ].max # not counted, so shown at its value
+          elsif pool == :money
+            item[:counted_value]
+          else
+            metal_item_value(item, pool)
+          end
+          meets = pool == :money ? money_meets_nisab? : metal_meets_nisab?(pool)
+          included = !item[:left_out]
+          counts = included && meets
+          # Share of a part of the account (a holding, its cash): same factor.
+          factor = pool == :money ? item[:value_factor] : 1
+          part = ->(value, on = true) { counts && on ? value * factor * rate : BigDecimal("0") }
+          holdings = item[:holdings].map { |h| h.merge(zakat: part.call(h[:value], h[:included])) }
+          cash = item[:cash_value]&.positive? ? { value: item[:cash_value], zakat: part.call(item[:cash_value]) } : nil
+          # The hand-made change, as its own part so the parts still add up.
+          adjusted = if item[:adjusted_by].nonzero?
+            { value: item[:adjusted_by], note: item[:adjustment]&.note, zakat: part.call(item[:adjusted_by]) }
+          end
+          { account: item[:account], pool: pool, included: included, counted: counted,
+            zakat: counts && counted ? counted * rate : BigDecimal("0"), holdings: holdings, cash: cash, adjusted: adjusted }
+        end
+      end
+
       def items_in(pool)
         line_items.select { |item| item[:pool] == pool }
+      end
+
+      # Items to list under a pool on screen. Accounts the user left out stay
+      # in their usual group (shown muted) so they can be counted again.
+      def display_items_in(pool)
+        line_items.select { |item| (item[:left_out] ? item[:home_pool] : item[:pool]) == pool }
       end
 
       def needs_review_count
@@ -226,7 +415,7 @@ class Zakat::Calculator
       end
 
       def metal_nisab_grams(metal)
-        metal == :gold ? @rules::GOLD_NISAB_GRAMS : @rules::SILVER_NISAB_GRAMS
+        @nisab_grams_by_metal.fetch(metal)
       end
 
       def metal_meets_nisab?(metal)
@@ -236,6 +425,12 @@ class Zakat::Calculator
       def metal_value(metal)
         price = prices[:"#{metal}_per_gram"]
         price ? metal_grams(metal) * price : BigDecimal("0")
+      end
+
+      # One gold or silver account's value at today's price per pure gram.
+      def metal_item_value(item, metal)
+        price = prices[:"#{metal}_per_gram"]
+        item[:grams] && price ? item[:grams].to_d * price : item[:value]
       end
 
       # Metals are entered by hand, so their year cannot be read from
@@ -253,6 +448,30 @@ class Zakat::Calculator
         money_advance
       end
 
+      # This zakat year's amount at today's values: once the hawl is complete,
+      # what is due plus the recommended advance on newer money; before that,
+      # the estimate. It moves with balances and gold/silver prices, which is
+      # why early payments are compared against it rather than a fixed figure.
+      def year_total
+        hawl.complete? ? total_due + total_advance : money_estimate + total_due
+      end
+
+      # Rounded to cents: payments are entered in cents, so paying the shown
+      # amount must leave nothing.
+      def remaining
+        [ (year_total - paid).round(2), BigDecimal("0") ].max
+      end
+
+      # Paid more than this year's amount (e.g. paid early, then wealth or
+      # the gold price fell): the extra counts as voluntary charity.
+      def overpaid
+        [ (paid - year_total).round(2), BigDecimal("0") ].max + broken_year_paid
+      end
+
+      def paid_early?
+        paid.positive? && !hawl.complete?
+      end
+
       def zakatable_amount
         (money_meets_nisab? ? money_value : 0) +
           (metal_meets_nisab?(:gold) ? metal_value(:gold) : 0) +
@@ -267,6 +486,8 @@ class Zakat::Calculator
       def to_details
         {
           "nisab_basis" => nisab_basis,
+          "nisab_metal" => nisab_metal.to_s,
+          "nisab_standard" => nisab_standard,
           "nisab_grams" => nisab_grams.to_s,
           "nisab_amount" => nisab_amount&.round(4)&.to_s,
           "prices" => prices.transform_keys(&:to_s).transform_values { |v| v.is_a?(BigDecimal) ? v.round(6).to_s : v.to_s },
@@ -288,7 +509,9 @@ class Zakat::Calculator
               "pool" => item[:pool].to_s,
               "value" => item[:value]&.round(4)&.to_s,
               "counted_value" => item[:counted_value]&.round(4)&.to_s,
-              "grams" => item[:grams]&.round(4)&.to_s
+              "grams" => item[:grams]&.round(4)&.to_s,
+              "adjusted_by" => item[:adjusted_by]&.round(4)&.to_s,
+              "adjustment_note" => item[:adjustment]&.note
             }
           end
         }

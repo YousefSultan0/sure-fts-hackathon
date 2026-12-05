@@ -12,17 +12,20 @@ module ZakatHelper
   }.freeze
 
   POOL_STYLES = {
-    money: { icon: "wallet", tone: :green, color: "var(--color-success)" },
-    gold: { icon: "coins", tone: :amber, color: "var(--color-yellow-500)" },
-    silver: { icon: "gem", tone: :gray, color: "var(--color-gray-400)" },
-    exempt: { icon: "shield-check", tone: :gray, color: "var(--color-gray-300)" },
-    excluded: { icon: "hourglass", tone: :amber, color: "var(--color-warning)" },
-    liability: { icon: "receipt", tone: :gray, color: "var(--color-gray-400)" }
+    money: { icon: "wallet", tone: :green, swatch: "bg-success", chip: "bg-success/10 text-success" },
+    gold: { icon: "coins", tone: :amber, swatch: "bg-warning", chip: "bg-warning/10 text-warning" },
+    silver: { icon: "gem", tone: :gray, swatch: "bg-info", chip: "bg-info/10 text-info" },
+    exempt: { icon: "shield-check", tone: :gray, swatch: "bg-surface-inset", chip: "bg-surface-inset text-secondary" },
+    excluded: { icon: "hourglass", tone: :amber, swatch: "bg-warning/40", chip: "bg-warning/10 text-warning" },
+    liability: { icon: "receipt", tone: :gray, swatch: "bg-destructive/60", chip: "bg-destructive/10 text-destructive" }
   }.freeze
 
   def zakat_pool_icon(pool) = POOL_STYLES.fetch(pool)[:icon]
   def zakat_pool_tone(pool) = POOL_STYLES.fetch(pool)[:tone]
-  def zakat_pool_color(pool) = POOL_STYLES.fetch(pool)[:color]
+  # Background class for the pool's bar segment and legend dot.
+  def zakat_pool_swatch(pool) = POOL_STYLES.fetch(pool)[:swatch]
+  # Background and text classes for the pool's icon tile.
+  def zakat_pool_chip(pool) = POOL_STYLES.fetch(pool)[:chip]
 
   # The figure shown on a "What counts" row header for a pool.
   def zakat_pool_total_label(result, pool)
@@ -30,7 +33,11 @@ module ZakatHelper
     when :money then zakat_money(result.money_value, result.currency)
     when :gold, :silver then t("zakat.breakdown.grams", grams: number_with_precision(result.metal_grams(pool), precision: 1, strip_insignificant_zeros: true))
     when :liability then zakat_money(result.debt_total, result.currency)
-    else zakat_money(result.pool_value(pool), result.currency)
+    else
+      # Only the rows listed under this group (left-out accounts are shown
+      # muted in their usual group, not here).
+      listed = result.display_items_in(pool).reject { |item| item[:left_out] }
+      zakat_money(listed.sum(BigDecimal("0")) { |item| item[:value].to_d }, result.currency)
     end
   end
 
@@ -38,13 +45,90 @@ module ZakatHelper
 
   def zakat_notification_icon(notification) = NOTIFICATION_ICONS.fetch(notification.kind, "bell")
 
+  # Colour per priority: destructive when due, warning when close, a muted
+  # warning when coming up, success for good news. Always paired with a text
+  # label, so the colour is never the only signal.
+  NOTIFICATION_STYLES = {
+    critical: { icon: "bg-destructive/10 text-destructive", accent: "border-destructive", dot: "bg-destructive", label: "text-destructive", badge: "bg-destructive text-inverse", ring: "ring-destructive/40" },
+    high: { icon: "bg-warning/10 text-warning", accent: "border-warning", dot: "bg-warning", label: "text-warning", badge: "bg-warning text-inverse", ring: "ring-warning/40" },
+    medium: { icon: "bg-warning/5 text-warning", accent: "border-secondary", dot: "bg-warning/60", label: "text-secondary", badge: "bg-inverse text-inverse", ring: "ring-warning/20" },
+    positive: { icon: "bg-success/10 text-success", accent: "border-success", dot: "bg-success", label: "text-success", badge: "bg-inverse text-inverse", ring: "ring-success/40" }
+  }.freeze
+
+  def zakat_notification_style(priority)
+    NOTIFICATION_STYLES.fetch(priority || :positive)
+  end
+
+  def zakat_notification_label(notification)
+    t("zakat.notifications.priorities.#{notification.kind == "nisab_lost" ? "action" : notification.priority}")
+  end
+
+  # A statement's amount right now. A provisional statement for the current
+  # zakat year follows the live calculation already on the page.
+  def zakat_statement_total(statement, result)
+    if statement.provisional? && statement.hawl_due_on == result.hawl.completes_on
+      result.year_total
+    else
+      statement.total_to_pay
+    end
+  end
+
+  # The nisab "?" text, including the gold/silver prices it was computed with.
+  def zakat_nisab_help(result)
+    metal = t("zakat.metals.#{result.nisab_metal}")
+    text = t("zakat.help.nisab", grams: result.nisab_grams.to_i, metal: metal)
+    prices = result.prices
+    return text unless prices[:gold_per_gram] || prices[:silver_per_gram]
+
+    source = if prices[:gold_source] == :manual || prices[:silver_source] == :manual
+      t("zakat.help.prices_manual")
+    elsif prices[:prices_as_of]
+      t("zakat.help.prices_live", date: l(prices[:prices_as_of], format: :long))
+    else
+      ""
+    end
+    "#{text} #{t("zakat.help.prices",
+                gold: prices[:gold_per_gram] ? zakat_money(prices[:gold_per_gram], result.currency) : "—",
+                silver: prices[:silver_per_gram] ? zakat_money(prices[:silver_per_gram], result.currency) : "—")} #{source}".strip
+  end
+
+  # A money figure that counts up to its value (see zakat_count_up_controller).
+  # The final formatted text is rendered server-side, so it reads correctly
+  # without JS and its width is reserved before the animation starts.
+  def zakat_count_up(amount, currency, key:)
+    tag.span(zakat_money(amount, currency), class: "tabular-nums",
+             data: { controller: "zakat-count-up", zakat_count_up_value_value: amount.to_f.round(2),
+                     zakat_count_up_currency_value: currency, zakat_count_up_key_value: key })
+  end
+
+  def zakat_count_up_number(value, key:)
+    tag.span(value, class: "tabular-nums",
+             data: { controller: "zakat-count-up", zakat_count_up_value_value: value, zakat_count_up_decimals_value: 0,
+                     zakat_count_up_key_value: key })
+  end
+
   def zakat_money(amount, currency)
     format_money(Money.new(amount || 0, currency))
   end
 
   # The "?" that reveals what a figure means, instead of inline hint text.
-  def zakat_help(text)
-    render DS::Tooltip.new(text: text, icon: "circle-help", size: "xs", color: "default")
+  # With `guide:` (a section id of docs/zakat/guide.md) the icon also links
+  # to that section of the zakat guide for the full explanation.
+  # "+$500.00 added" or "−$500.00 taken off", then the user's note.
+  def zakat_adjustment_label(amount, currency, note = nil)
+    key = amount.to_d.negative? ? "taken_off" : "added"
+    label = t("zakat.adjustment.#{key}", amount: zakat_money(amount.to_d.abs, currency))
+    [ label, note.presence ].compact.join(" · ")
+  end
+
+  def zakat_help(text, guide: nil)
+    return render(DS::Tooltip.new(text: text, icon: "circle-help", size: "xs", color: "default")) unless guide
+
+    hint = safe_join([ text, tag.span(t("zakat.help.read_more"), class: "block mt-1 opacity-70") ])
+    link_to zakat_guide_path(anchor: guide), class: "inline-flex items-center rounded focus-ring",
+            aria: { label: t("zakat.help.open_guide") }, data: { turbo_frame: "_top" } do
+      render DS::Tooltip.new(text: hint, icon: "circle-help", size: "xs", color: "default", as: :span)
+    end
   end
 
   def zakat_hijri(date)
@@ -79,65 +163,34 @@ module ZakatHelper
     ((hawl.days_elapsed(as_of).to_f / days) * 100).clamp(0, 100).round
   end
 
-  def zakat_hawl_tone(hawl)
-    return :success if hawl.complete?
-    return :warning if hawl.running?
+  ZAKAT_CALENDARS = %w[hijri gregorian].freeze
 
-    :neutral
+  # The calendar the zakat year card shows, as last chosen in this session.
+  def zakat_calendar
+    preferred = Current.session&.get_preferred_tab("zakat_calendar")
+    ZAKAT_CALENDARS.include?(preferred) ? preferred : "hijri"
   end
 
-  # Chart "B": the money pool across the zakat year. The area below the
-  # nisab is shaded grey, the counting year is a green band, and the day the
-  # hawl began gets a marker. Shapes are SVG; labels, the marker and the axis
-  # are HTML positioned in percent so the stretched SVG cannot distort them.
-  def zakat_hawl_chart(hawl)
+  # The same two figures for a cached Zakat::Summary snapshot.
+  def zakat_summary_percent(summary, days)
+    case summary.state
+    when "complete" then 100
+    when "running" then (((days - summary.days_left.clamp(0, days)).to_f / days) * 100).round
+    else 0
+    end
+  end
+
+  def zakat_summary_tone(summary)
+    { "complete" => :success, "running" => :warning }.fetch(summary.state, :neutral)
+  end
+
+  # The money pool across the zakat year as a Sure time series, drawn by the
+  # shared time-series-chart controller (same look and interactions as the
+  # Net Worth chart). Nil when there is not enough history to draw.
+  def zakat_hawl_series(hawl, currency)
     points = hawl.chart_series.reject { |p| p.value.nil? }
     return if points.size < 2
 
-    max = [ points.map(&:value).max, points.map { |p| p.nisab || 0 }.max ].max.to_f * 1.12
-    max = 1.0 if max <= 0
-    x_of = ->(i) { (i.to_f / (points.size - 1) * CHART_WIDTH).round(2) }
-    y_of = ->(v) { (CHART_HEIGHT - (v.to_f / max * CHART_HEIGHT)).round(2) }
-    line = ->(values) { values.each_with_index.map { |v, i| "#{x_of.(i)},#{y_of.(v)}" }.join(" ") }
-    pct_x = ->(i) { (x_of.(i) / CHART_WIDTH * 100).round(2) }
-    pct_y = ->(v) { (y_of.(v) / CHART_HEIGHT * 100).round(2) }
-
-    nisabs = points.map { |p| p.nisab || 0 }
-    start_index = hawl.started_on && points.index { |p| p.date >= hawl.started_on }
-    band_x = start_index ? x_of.(start_index) : nil
-
-    shapes = []
-    # Grey zone: everything under the nisab line.
-    shapes << tag.path(d: "M0,#{CHART_HEIGHT} L#{line.(nisabs).gsub(' ', ' L')} L#{CHART_WIDTH},#{CHART_HEIGHT} Z",
-                       fill: "currentColor", "fill-opacity": "0.12", class: "text-secondary")
-    shapes << tag.polyline(points: line.(nisabs), fill: "none", stroke: "currentColor", "stroke-width": 1,
-                           "vector-effect": "non-scaling-stroke", class: "text-subdued")
-    # Green band: the year being counted.
-    if band_x
-      shapes << tag.rect(x: band_x, y: 0, width: (CHART_WIDTH - band_x).round(2), height: CHART_HEIGHT,
-                         fill: "currentColor", "fill-opacity": "0.08", stroke: "currentColor", "stroke-opacity": "0.35",
-                         "stroke-width": 1, "vector-effect": "non-scaling-stroke", class: "text-success")
-    end
-    shapes << tag.polyline(points: line.(points.map(&:value)), fill: "none", stroke: "currentColor", "stroke-width": 2,
-                           "stroke-linejoin": "round", "vector-effect": "non-scaling-stroke", class: "text-primary")
-
-    svg = tag.svg(safe_join([ tag.title(t("zakat.hawl_chart.title")), *shapes ]),
-                  viewBox: "0 0 #{CHART_WIDTH} #{CHART_HEIGHT}", preserveAspectRatio: "none",
-                  class: "w-full h-full block", role: "img", "aria-label": t("zakat.hawl_chart.title"))
-
-    marker = start_index && {
-      left: pct_x.(start_index), top: pct_y.(points[start_index].value),
-      date: points[start_index].date, observed: hawl.nisab_reached_on.present?
-    }
-
-    # One axis label per Hijri month, thinned to about six.
-    month_starts = points.each_with_index.select { |p, i| i.zero? || Zakat::Hijri.from_date(p.date).month != Zakat::Hijri.from_date(points[i - 1].date).month }
-    step = [ (month_starts.size / 6.0).ceil, 1 ].max
-    ticks = month_starts.each_slice(step).map(&:first).map do |p, i|
-      { left: pct_x.(i), label: t("zakat.hijri.months.#{Zakat::Hijri.from_date(p.date).month_key}") }
-    end
-
-    { svg: svg, marker: marker, ticks: ticks, band_left: band_x && (band_x / CHART_WIDTH * 100).round(2),
-      nisab_top: pct_y.(nisabs.first), from: points.first.date, to: points.last.date }
+    Series.from_raw_values(points.map { |p| { date: p.date, value: Money.new(p.value, currency) } })
   end
 end

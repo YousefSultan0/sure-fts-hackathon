@@ -506,13 +506,20 @@ Rails.application.routes.draw do
   resource :zakat, only: :show, controller: "zakat"
   namespace :zakat do
     resource :setup, only: %i[edit update]
+    resource :guide, only: :show
     resource :review, only: %i[show update create]
-    resources :accounts, only: :update, controller: "account_settings"
+    resources :accounts, only: :update, controller: "account_settings" do
+      patch "holdings/:security_id", action: :holding, as: :holding, on: :member
+      patch :adjustment, on: :member
+    end
     resources :notifications, only: :update do
       patch :read_all, on: :collection
     end
+    resources :payments, only: %i[new create destroy] do
+      get :accounts, on: :collection
+    end
     resources :statements, only: :show do
-      resources :payments, only: %i[create destroy]
+      resources :payments, only: %i[new create destroy]
     end
   end
 

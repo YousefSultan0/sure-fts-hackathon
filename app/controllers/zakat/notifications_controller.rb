@@ -4,7 +4,7 @@ class Zakat::NotificationsController < ApplicationController
 
   def update
     Current.user.zakat_notifications.find(params[:id]).mark_read!
-    redirect_back_or_to zakat_path
+    params[:open].present? ? redirect_to(zakat_path) : redirect_back_or_to(zakat_path)
   end
 
   def read_all

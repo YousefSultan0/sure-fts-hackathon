@@ -1,0 +1,114 @@
+<%# locals: (result:) %>
+<%# The zakat year as a roller: drag, scroll or use the arrow keys through the
+    days, and the date above follows the day in the middle. The days of the
+    zakat year stand out, with its start and its zakat date marked. Shown in
+    the Hijri calendar or the Gregorian one; the hawl itself is always a lunar
+    year. The days are drawn by the zakat-calendar controller. %>
+<% hawl = result.hawl %>
+<% days_left = hawl.completes_on && (hawl.completes_on - result.as_of).to_i %>
+<% bar_tone = hawl.complete? ? "bg-success" : "bg-warning" %>
+<% calendar = zakat_calendar %>
+
+<%= render DS::Card.new(class: "!p-6 h-full flex flex-col", data: {
+      zakat_reveal_target: "card",
+      controller: "zakat-calendar",
+      zakat_calendar_calendar_value: calendar,
+      zakat_calendar_today_value: result.as_of.iso8601,
+      zakat_calendar_start_value: hawl.started_on&.iso8601,
+      zakat_calendar_due_value: hawl.completes_on&.iso8601,
+      zakat_calendar_hawl_days_value: result.hawl_days,
+      zakat_calendar_locale_value: I18n.locale,
+      zakat_calendar_hijri_months_value: Zakat::Hijri::MONTH_KEYS.map { |key| t("zakat.hijri.months.#{key}") },
+      zakat_calendar_gregorian_months_value: t("date.month_names").compact,
+      zakat_calendar_weekdays_value: t("date.abbr_day_names"),
+      zakat_calendar_labels_value: t("zakat.year_card.roller")
+    }) do %>
+  <div class="flex items-center gap-2">
+    <div class="flex items-center gap-1.5 text-sm text-secondary">
+      <%= t("zakat.summary.year") %>
+      <%= zakat_help(t("zakat.help.year"), guide: "zakat-year") %>
+    </div>
+    <span class="ml-auto">
+      <% if hawl.complete? %>
+        <%= render DS::Pill.new(label: t("zakat.summary.state.complete"), tone: :green) %>
+      <% elsif hawl.running? %>
+        <%= render DS::Pill.new(label: t("zakat.year_card.days_left", count: days_left), tone: :amber) %>
+      <% else %>
+        <%= render DS::Pill.new(label: t("zakat.summary.state.below_nisab"), tone: :gray) %>
+      <% end %>
+    </span>
+  </div>
+
+  <%= render DS::SegmentedControl.new(full_width: true, aria_label: t("zakat.year_card.calendar_label"), class: "bg-surface-inset mt-4") do |control| %>
+    <% ZakatHelper::ZAKAT_CALENDARS.each do |option| %>
+      <% control.with_segment(t("zakat.year_card.calendars.#{option}"), active: option == calendar,
+                              data: { action: "zakat-calendar#switch", calendar: option, zakat_calendar_target: "segment" }) %>
+    <% end %>
+  <% end %>
+
+  <%# The day in the middle of the roller, in the chosen calendar, with the
+      same day in the other calendar and where it falls in the zakat year. %>
+  <div data-zakat-calendar-target="heading" class="mt-5" aria-live="polite">
+    <div class="flex items-end justify-between gap-4">
+      <div class="min-w-0">
+        <p data-zakat-calendar-target="month" class="text-3xl font-semibold tracking-tight text-primary truncate">&nbsp;</p>
+        <p data-zakat-calendar-target="year" class="text-sm text-subdued mt-1 truncate">&nbsp;</p>
+      </div>
+      <p data-zakat-calendar-target="day" class="text-6xl font-semibold tracking-tight text-primary tabular-nums leading-none">&nbsp;</p>
+    </div>
+    <p data-zakat-calendar-target="status" class="text-sm font-medium text-secondary mt-3 h-5 truncate"></p>
+  </div>
+
+  <div class="relative mt-4">
+    <div data-zakat-calendar-target="track" tabindex="0" role="listbox" aria-label="<%= t("zakat.year_card.roller.aria") %>"
+         data-action="scroll->zakat-calendar#scrolled keydown->zakat-calendar#key wheel->zakat-calendar#wheel pointerdown->zakat-calendar#grab"
+         class="flex overflow-x-auto no-scrollbar snap-x snap-mandatory pb-8 cursor-grab select-none focus-ring rounded-lg touch-pan-x">
+    </div>
+  </div>
+
+  <template data-zakat-calendar-target="dayTemplate">
+    <button type="button" role="option" tabindex="-1" data-action="zakat-calendar#pick"
+            class="snap-center shrink-0 flex flex-col items-center gap-2 pt-1 will-change-transform">
+      <span data-part="weekday" class="text-xs text-secondary"></span>
+      <span data-part="number" class="w-9 h-9 rounded-full flex items-center justify-center text-sm tabular-nums transition-colors duration-200"></span>
+      <span data-part="marker" class="w-1.5 h-1.5 rounded-full"></span>
+    </button>
+  </template>
+  <%# Classes the controller switches on day cells. %>
+  <span class="hidden" data-zakat-calendar-target="styles"
+        data-selected="bg-inverse text-inverse font-semibold"
+        data-in-year="text-primary"
+        data-outside="text-subdued"
+        data-today="font-medium text-primary"
+        data-start="bg-success"
+        data-due="<%= bar_tone %>"
+        data-grabbing="cursor-grabbing"></span>
+
+  <div class="flex flex-wrap gap-2">
+    <%= render DS::Button.new(text: t("zakat.year_card.roller.jump.today"), variant: "outline", size: "sm",
+                              data: { action: "zakat-calendar#jump", jump: "today" }) %>
+    <% if hawl.started_on %>
+      <%= render DS::Button.new(text: t("zakat.year_card.roller.jump.start"), variant: "outline", size: "sm",
+                                data: { action: "zakat-calendar#jump", jump: "start" }) %>
+      <%= render DS::Button.new(text: t("zakat.year_card.roller.jump.due"), variant: "outline", size: "sm",
+                                data: { action: "zakat-calendar#jump", jump: "due" }) %>
+    <% end %>
+  </div>
+
+  <div class="mt-auto pt-4">
+    <div class="pt-4 border-t border-primary flex items-center gap-2 text-sm">
+      <span class="text-subdued"><%= icon("calendar", size: "sm", color: "current") %></span>
+      <span class="text-primary font-medium">
+        <%= hawl.started_on ? t("zakat.summary.day_of", day: [ hawl.days_elapsed(result.as_of), result.hawl_days ].min, total: result.hawl_days) : t("zakat.summary.not_started") %>
+      </span>
+      <span class="ml-auto text-xs text-subdued"><%= t("zakat.year_card.lunar_note") %></span>
+    </div>
+    <div class="mt-3 h-1.5 rounded-full bg-surface-inset overflow-hidden" role="progressbar"
+         aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= zakat_hawl_percent(hawl, result.as_of, result.hawl_days) %>">
+      <div class="h-full rounded-full <%= bar_tone %>" data-zakat-reveal-target="bar" style="width: <%= zakat_hawl_percent(hawl, result.as_of, result.hawl_days) %>%"></div>
+    </div>
+    <% if hawl.history_incomplete %>
+      <p class="text-xs text-subdued mt-2"><%= link_to t("zakat.summary.set_start"), edit_zakat_setup_path, class: "text-link underline" %></p>
+    <% end %>
+  </div>
+<% end %>

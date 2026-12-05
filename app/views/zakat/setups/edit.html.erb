@@ -4,8 +4,36 @@
       <h1 class="text-2xl font-semibold text-primary"><%= t(".title") %></h1>
       <%= render DS::Pill.new(label: t("shared.preview"), size: :md) %>
     </div>
-    <p class="text-sm text-secondary mt-1"><%= t(".subtitle") %></p>
+    <p class="text-sm text-secondary mt-1"><%= t(".subtitle") %> <%= link_to t(".guide"), zakat_guide_path, class: "text-link underline underline-offset-2" %></p>
   </header>
+
+  <%= render DS::Card.new do %>
+    <div class="flex flex-wrap items-start gap-3">
+      <div class="min-w-0">
+        <h2 class="flex items-center gap-1.5 text-sm font-medium text-primary"><%= t(".live.title") %> <%= zakat_help(t(".live.help"), guide: "prices") %></h2>
+        <p class="text-xs text-subdued mt-0.5">
+          <%= @market[:as_of] ? t(".live.as_of", date: l(@market[:as_of], format: :long)) : t(".live.none") %>
+        </p>
+      </div>
+      <% if @profile.persisted? %>
+        <%= form_with url: zakat_setup_path, method: :patch, class: "ml-auto" do %>
+          <%= hidden_field_tag :refresh_prices, "1" %>
+          <%= render DS::Button.new(text: t(".live.refresh"), variant: :outline, size: :sm, icon: "refresh-cw", type: "submit") %>
+        <% end %>
+      <% end %>
+    </div>
+    <dl class="grid grid-cols-2 gap-4 mt-4">
+      <div>
+        <dt class="text-xs text-secondary"><%= t(".live.gold") %></dt>
+        <dd class="text-lg font-medium text-primary tabular-nums"><%= @market[:gold] ? zakat_money(@market[:gold], @profile.currency) : "—" %></dd>
+      </div>
+      <div>
+        <dt class="text-xs text-secondary"><%= t(".live.silver") %></dt>
+        <dd class="text-lg font-medium text-primary tabular-nums"><%= @market[:silver] ? zakat_money(@market[:silver], @profile.currency) : "—" %></dd>
+      </div>
+    </dl>
+    <p class="text-xs text-subdued mt-3"><%= t(".live.sources") %></p>
+  <% end %>
 
   <%= render DS::Card.new do %>
     <%= styled_form_with model: @profile, url: zakat_setup_path, method: :patch, class: "space-y-5" do |f| %>
@@ -22,7 +50,14 @@
         <%= f.select :nisab_basis,
                      ZakatProfile::NISAB_BASES.map { |basis| [ t(".nisab_basis.options.#{basis}"), basis ] },
                      { label: t(".nisab_basis.label") } %>
-        <p class="mt-1.5 text-xs text-subdued"><%= t(".nisab_basis.hint") %></p>
+        <p class="mt-1.5 text-xs text-subdued"><%= t(".nisab_basis.hint") %> <%= link_to t(".learn_more"), zakat_guide_path(anchor: "nisab"), class: "text-link underline underline-offset-2" %></p>
+      </div>
+
+      <div>
+        <%= f.select :nisab_standard,
+                     ZakatProfile::NISAB_STANDARDS.keys.map { |key| [ t(".nisab_standard.options.#{key}"), key ] },
+                     { label: t(".nisab_standard.label") } %>
+        <p class="mt-1.5 text-xs text-subdued"><%= t(".nisab_standard.hint") %> <%= link_to t(".learn_more"), zakat_guide_path(anchor: "nisab"), class: "text-link underline underline-offset-2" %></p>
       </div>
 
       <div>
@@ -43,7 +78,7 @@
 
       <div>
         <%= f.date_field :hawl_start_override, max: Date.current, label: t(".hawl_start.label") %>
-        <p class="mt-1.5 text-xs text-subdued"><%= t(".hawl_start.hint") %></p>
+        <p class="mt-1.5 text-xs text-subdued"><%= t(".hawl_start.hint") %> <%= link_to t(".learn_more"), zakat_guide_path(anchor: "zakat-year"), class: "text-link underline underline-offset-2" %></p>
       </div>
 
       <div class="flex items-center justify-between gap-4">

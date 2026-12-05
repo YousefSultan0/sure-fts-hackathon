@@ -1,18 +1,21 @@
 <%# The always-on zakat dashboard (flow 2). Ordered by importance: amount to
     pay → the facts behind it → the year chart → what counts → interest →
     past years. %>
-<div class="@container space-y-4 pb-6 lg:pb-12">
+<div class="@container space-y-4 pb-6 lg:pb-12" data-controller="zakat-reveal">
   <header class="flex flex-wrap items-center gap-2">
     <h1 class="text-2xl font-semibold text-primary"><%= t(".title") %></h1>
     <%= render DS::Pill.new(label: t("zakat.madhhabs.#{@result.madhhab}"), tone: :green, size: :md) %>
     <%= render DS::Pill.new(label: t("shared.preview"), size: :md) %>
     <div class="ml-auto flex items-center gap-2">
+      <%= render DS::Link.new(text: t(".guide"), variant: "ghost", size: "sm", icon: "book-open", href: zakat_guide_path) %>
       <%= render DS::Link.new(text: t(".settings"), variant: "ghost", size: "sm", icon: "settings", href: edit_zakat_setup_path) %>
       <%= render DS::Link.new(text: t(".start_review"), variant: "outline", size: "sm", icon: "list-checks", href: zakat_review_path(step: 1)) %>
     </div>
   </header>
 
-  <%= render "zakat/alerts", notifications: @notifications %>
+  <% if @unpaid_years.any? %>
+    <%= render "zakat/unpaid_years", statements: @unpaid_years %>
+  <% end %>
 
   <% if @result.incomplete? %>
     <%= render DS::Alert.new(variant: :warning, message: t(".incomplete")) %>
@@ -21,26 +24,33 @@
     <%= render DS::Alert.new(variant: :info, message: t(".needs_review", count: @result.needs_review_count)) %>
   <% end %>
 
-  <%= render "zakat/status_cards", result: @result, show_cta: true, current_statement: @current_statement %>
+  <%# Everything that changes when an account's purpose changes. The purpose
+      dropdowns submit inside this frame, so only it is replaced. %>
+  <%= turbo_frame_tag "zakat_results", target: "_top", class: "block space-y-4 transition-opacity duration-150 aria-busy:opacity-60 aria-busy:pointer-events-none" do %>
+    <%= render "zakat/status_cards", result: @result, show_cta: true, current_statement: @current_statement %>
 
-  <%= render DS::Card.new do %>
-    <%= render "zakat/hawl_chart", result: @result %>
+    <%= render DS::Card.new(data: { zakat_reveal_target: "card" }) do %>
+      <%= render "zakat/hawl_chart", result: @result %>
+    <% end %>
+
+    <%= render "zakat/breakdown", result: @result, open_pool: params[:open] %>
+    <%= render "zakat/purification", result: @result %>
   <% end %>
 
-  <%= render "zakat/breakdown", result: @result %>
-  <%= render "zakat/purification", result: @result %>
-
   <% if @statements.any? %>
-    <%= render DS::Card.new do %>
+    <%= render DS::Card.new(data: { zakat_reveal_target: "card" }) do %>
       <h2 class="text-sm font-medium text-primary mb-2"><%= t(".statements.title") %></h2>
-      <ul class="divide-y divide-primary">
+      <ul class="[&>*+*]:border-t [&>*+*]:border-primary">
         <% @statements.each do |statement| %>
           <li class="py-2 flex flex-wrap items-center gap-2 text-sm">
+            <% total = zakat_statement_total(statement, @result) %>
             <%= link_to t(".statements.year", year: statement.hijri_year), zakat_statement_path(statement), class: "font-medium text-primary hover:underline" %>
-            <span class="ml-auto tabular-nums privacy-sensitive"><%= zakat_money(statement.total_to_pay, statement.currency) %></span>
+            <% if statement.provisional? %><%= render DS::Pill.new(label: t(".statements.provisional"), tone: :gray) %><% end %>
+            <% if statement.auto_recorded? %><%= render DS::Pill.new(label: t(".statements.recorded_unpaid"), tone: :gray) %><% end %>
+            <span class="ml-auto tabular-nums privacy-sensitive"><%= zakat_money(total, statement.currency) %></span>
             <%= render DS::Pill.new(
-              label: statement.paid_in_full? ? t(".statements.paid") : t(".statements.remaining", amount: zakat_money(statement.remaining_amount, statement.currency)),
-              tone: statement.paid_in_full? ? :green : :amber
+              label: statement.paid_in_full?(total) ? t(".statements.paid") : t(".statements.remaining", amount: zakat_money(statement.remaining_amount(total), statement.currency)),
+              tone: statement.paid_in_full?(total) ? :green : :amber
             ) %>
           </li>
         <% end %>

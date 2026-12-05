@@ -1,7 +1,7 @@
 # Turns a zakat calculation into personal alerts. Stateless and idempotent:
 # each alert has a dedup key derived from the facts (the date the nisab was
-# crossed, the date the year completes), so running it nightly, or on every
-# page view, never repeats an alert.
+# crossed, the date the year completes, how many months a year is overdue),
+# so running it nightly, or on every page view, never repeats an alert.
 #
 #   Zakat::Notifier.new(user).run  # => newly created ZakatNotifications
 class Zakat::Notifier
@@ -9,6 +9,8 @@ class Zakat::Notifier
   RECENT = 30
   # Reminders before the zakat date, in days.
   REMINDERS = [ 30, 7 ].freeze
+  # An unpaid year is brought up again every this many days after its due date.
+  OVERDUE_EVERY = 30
 
   def initialize(user, result: nil)
     @user = user
@@ -53,24 +55,35 @@ class Zakat::Notifier
         reminder = REMINDERS.select { |d| days_left <= d }.min
         if reminder
           list << { kind: "due_soon", key: "due_soon:#{reminder}:#{hawl.completes_on}",
-                    data: { date: hawl.completes_on, days_left: days_left, amount: result.money_estimate + result.total_due } }
+                    data: { date: hawl.completes_on, days_left: days_left, amount: result.remaining } }
         end
       end
 
-      if hawl.complete? && !finalized_this_year?
+      # Due, and not yet fully paid (early payments count).
+      if hawl.complete? && result.remaining.positive? && !finalized?(hawl.completes_on)
         list << { kind: "due_now", key: "due_now:#{hawl.completes_on}",
-                  data: { date: hawl.completes_on, amount: result.total_due + result.total_advance } }
+                  data: { date: hawl.completes_on, amount: result.remaining } }
+      end
+
+      # Still unpaid after the due date: one reminder per OVERDUE_EVERY days.
+      Zakat::UnpaidYears.new(@user).all(today).each do |statement|
+        round = (today - statement.hawl_due_on).to_i / OVERDUE_EVERY
+        next unless round.positive?
+
+        list << { kind: "overdue", key: "overdue:#{statement.hawl_due_on}:#{round}", currency: statement.currency,
+                  data: { date: statement.hawl_due_on, amount: statement.remaining_amount } }
       end
 
       list
     end
 
-    def finalized_this_year?
-      @user.zakat_statements.exists?(hijri_year: Zakat::Hijri.from_date(result.as_of).year)
+    def finalized?(due_on)
+      @user.zakat_statements.finalized_by_user.exists?(hawl_due_on: due_on)
     end
 
     def create(attrs)
-      data = attrs[:data].transform_values { |v| v.is_a?(Date) ? v.iso8601 : v&.to_s }.merge("currency" => result.currency)
+      data = attrs[:data].transform_values { |v| v.is_a?(Date) ? v.iso8601 : v&.to_s }
+                         .merge("currency" => attrs[:currency] || result.currency)
       return nil if @user.zakat_notifications.exists?(dedup_key: attrs[:key])
 
       @user.zakat_notifications.create!(dedup_key: attrs[:key], kind: attrs[:kind], data: data)

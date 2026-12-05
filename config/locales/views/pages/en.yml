@@ -49,6 +49,9 @@ en:
         running: "Your zakat year completes on %{date}."
         below: Your wealth is below the nisab, so no zakat is due.
         of_year: "day %{day} of 354"
+        unpaid:
+          one: "%{amount} unpaid from an earlier year."
+          other: "%{amount} unpaid from %{count} earlier years."
         to_pay: to pay
         estimated: estimated
       welcome: "Welcome back, %{name}"

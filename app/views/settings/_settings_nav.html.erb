@@ -48,6 +48,7 @@ nav_sections = [
     header: t(".other_section_title"),
     items: [
       { label: t(".guides_label"), path: settings_guides_path, icon: "book-open" },
+      { label: t(".zakat_guide_label"), path: zakat_guide_path, icon: "hand-coins", if: preview_features_enabled? },
       { label: t(".whats_new_label"), path: changelog_path, icon: "box" },
       { label: t(".feedback_label"), path: feedback_path, icon: "megaphone" }
     ]

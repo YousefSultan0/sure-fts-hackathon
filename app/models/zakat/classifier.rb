@@ -106,6 +106,16 @@ class Zakat::Classifier
     POOL_BY_PURPOSE.fetch(purpose)
   end
 
+  # True when the user chose to leave this account out.
+  def left_out?
+    purpose == "exclude" && self.class.default_purpose_for(account) != "exclude"
+  end
+
+  # The pool the account belongs to by default, before being left out.
+  def home_pool
+    POOL_BY_PURPOSE.fetch(self.class.default_purpose_for(account))
+  end
+
   def value_factor
     VALUE_FACTORS[purpose]
   end
