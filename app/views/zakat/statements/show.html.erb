@@ -2,10 +2,13 @@
 <div class="@container space-y-6 pb-6 lg:pb-12">
   <header>
     <h1 class="text-2xl font-semibold text-primary"><%= t(".title", year: @statement.hijri_year) %></h1>
-    <p class="text-sm text-secondary mt-1"><%= t(".subtitle", date: zakat_hijri_with_gregorian(@statement.zakat_date), madhhab: t("zakat.madhhabs.#{@statement.madhhab}")) %></p>
+    <p class="text-sm text-secondary mt-1"><%= t(@statement.auto_recorded? ? ".subtitle_recorded" : ".subtitle", date: zakat_hijri_with_gregorian(@statement.zakat_date), madhhab: t("zakat.madhhabs.#{@statement.madhhab}")) %> · <%= link_to t(".how"), zakat_guide_path(anchor: "worked-example"), class: "text-link underline underline-offset-2" %></p>
   </header>
 
-  <% if @statement.provisional? %>
+  <% if @statement.auto_recorded? %>
+    <%= render DS::Alert.new(variant: @statement.paid_in_full?(@total) ? :info : :error, title: t(".recorded_unpaid.title"),
+                             message: t(".recorded_unpaid.body", date: zakat_hijri_with_gregorian(@statement.hawl_due_on))) %>
+  <% elsif @statement.provisional? %>
     <%= render DS::Alert.new(variant: :info, title: t(".provisional.title"),
                              message: t(".provisional.body", date: zakat_hijri_with_gregorian(@statement.hawl_due_on))) %>
   <% elsif @statement.details["settled_on"] %>
@@ -38,9 +41,16 @@
   </div>
 
   <%= render DS::Card.new do %>
-    <h2 class="text-sm font-medium text-primary mb-3"><%= t(".payments") %></h2>
+    <div class="flex items-center gap-2 mb-3">
+      <h2 class="text-sm font-medium text-primary"><%= t(".payments") %></h2>
+      <div class="ml-auto">
+        <%= render DS::Link.new(text: t(".add_payment"), icon: "hand-coins", size: "sm",
+                                variant: @statement.remaining_amount(@total).positive? ? "primary" : "outline",
+                                href: new_zakat_statement_payment_path(@statement), frame: :modal) %>
+      </div>
+    </div>
     <% if @payments.any? %>
-      <ul class="divide-y divide-primary mb-4">
+      <ul class="[&>*+*]:border-t [&>*+*]:border-primary">
         <% @payments.each do |payment| %>
           <li class="py-2 flex items-center gap-2 text-sm">
             <span class="text-secondary"><%= l(payment.paid_on, format: :long) %></span>
@@ -52,15 +62,8 @@
           </li>
         <% end %>
       </ul>
-    <% end %>
-
-    <%= styled_form_with model: @payment, url: zakat_statement_payments_path(@statement), class: "grid grid-cols-1 sm:grid-cols-3 gap-3 items-end" do |f| %>
-      <%= f.number_field :amount, step: "0.01", min: 0.01, required: true, label: t(".amount", currency: @statement.currency) %>
-      <%= f.date_field :paid_on, required: true, label: t(".paid_on") %>
-      <%= f.text_field :note, label: t(".note") %>
-      <div class="sm:col-span-3">
-        <%= f.submit t(".add_payment") %>
-      </div>
+    <% else %>
+      <p class="text-sm text-subdued"><%= t(".no_payments") %></p>
     <% end %>
   <% end %>
 
@@ -68,7 +71,7 @@
     <h2 class="text-sm font-medium text-primary mb-3"><%= t(".snapshot") %></h2>
     <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-sm mb-4">
       <dt class="text-subdued"><%= t(".nisab") %></dt>
-      <dd class="tabular-nums"><%= details["nisab_amount"] ? zakat_money(details["nisab_amount"].to_d, @statement.currency) : "—" %> (<%= details["nisab_grams"].to_d.to_i %> g <%= t("zakat.metals.#{details['nisab_basis']}") %>)</dd>
+      <dd class="tabular-nums"><%= details["nisab_amount"] ? zakat_money(details["nisab_amount"].to_d, @statement.currency) : "—" %> (<%= details["nisab_grams"].to_d.to_i %> g <%= t("zakat.metals.#{details['nisab_metal'].presence || details['nisab_basis']}") %>)</dd>
       <dt class="text-subdued"><%= t(".gold_price") %></dt>
       <dd class="tabular-nums"><%= details.dig("prices", "gold_per_gram").presence ? zakat_money(details.dig("prices", "gold_per_gram").to_d, @statement.currency) : "—" %></dd>
       <dt class="text-subdued"><%= t(".silver_price") %></dt>
@@ -76,7 +79,7 @@
       <dt class="text-subdued"><%= t(".hawl") %></dt>
       <dd><%= details.dig("hawl", "started_on") ? zakat_hijri(Date.iso8601(details.dig("hawl", "started_on"))) : "—" %></dd>
     </dl>
-    <ul class="divide-y divide-primary">
+    <ul class="[&>*+*]:border-t [&>*+*]:border-primary">
       <% Array(details["line_items"]).each do |item| %>
         <li class="py-1.5 flex items-center gap-2 text-sm">
           <span class="text-primary truncate"><%= item["name"] %></span>

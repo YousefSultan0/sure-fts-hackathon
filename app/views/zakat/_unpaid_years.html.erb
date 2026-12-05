@@ -1,0 +1,17 @@
+<%# locals: (statements:) %>
+<%# Earlier zakat years still owed. Zakat that fell due stays owed until it
+    is paid, so this stays at the top of the dashboard until it is. %>
+<%= render DS::Alert.new(variant: :error, title: t("zakat.unpaid_years.title", count: statements.size)) do %>
+  <p class="text-secondary"><%= t("zakat.unpaid_years.body") %></p>
+  <ul class="mt-2 [&>*+*]:border-t [&>*+*]:border-primary">
+    <% statements.each do |statement| %>
+      <li class="py-2 flex flex-wrap items-center gap-2">
+        <%= link_to t("zakat.unpaid_years.year", year: statement.hijri_year), zakat_statement_path(statement), class: "font-medium text-primary hover:underline" %>
+        <span class="text-xs text-subdued"><%= t("zakat.unpaid_years.due_on", date: zakat_hijri(statement.hawl_due_on)) %></span>
+        <span class="ml-auto font-medium tabular-nums privacy-sensitive"><%= zakat_money(statement.remaining_amount, statement.currency) %></span>
+        <%= render DS::Link.new(text: t("zakat.unpaid_years.pay"), icon: "hand-coins", size: "sm", variant: "primary",
+                                href: new_zakat_statement_payment_path(statement), frame: :modal) %>
+      </li>
+    <% end %>
+  </ul>
+<% end %>

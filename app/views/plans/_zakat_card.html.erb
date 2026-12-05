@@ -1,14 +1,15 @@
-<%# locals: (profile:, result:) %>
-<%# The Plan hub's zakat summary: hawl progress, nisab status and the amount
-    due or estimated. Opens the /zakat dashboard. %>
+<%# locals: (profile:, summary:) %>
+<%# The Plan hub's zakat summary: hawl progress, nisab status and what is
+    still to pay or the estimate. Uses the same cached snapshot as the home
+    dashboard tile. Opens the /zakat dashboard. %>
 <%= render DS::Card.new do %>
   <div class="flex flex-wrap items-center gap-2 mb-4">
     <span class="w-7 h-7 rounded-lg bg-surface-inset text-secondary flex items-center justify-center shrink-0">
       <%= icon("hand-coins", size: "sm") %>
     </span>
     <h2 class="text-sm font-medium text-primary shrink-0"><%= t(".title") %></h2>
-    <% if result %>
-      <span class="text-xs text-subdued">· <%= t("zakat.madhhabs.#{result.madhhab}") %></span>
+    <% if profile %>
+      <span class="text-xs text-subdued">· <%= t("zakat.madhhabs.#{profile.madhhab}") %></span>
     <% end %>
   </div>
 
@@ -17,31 +18,36 @@
       <p class="text-sm text-secondary max-w-xs"><%= t(".empty_body") %></p>
       <%= render DS::Link.new(text: t(".set_up"), variant: "primary", icon: "plus", href: edit_zakat_setup_path) %>
     </div>
-  <% elsif result.nil? %>
+  <% elsif summary.nil? %>
     <p class="text-sm text-secondary"><%= t(".unavailable") %></p>
     <div class="mt-auto pt-4"><%= render DS::Link.new(text: t(".open"), variant: "secondary", size: "sm", href: zakat_path) %></div>
   <% else %>
-    <% hawl = result.hawl %>
     <div class="flex items-center gap-4">
-      <%= render DS::ProgressRing.new(percent: zakat_hawl_percent(hawl, result.as_of, result.hawl_days), tone: zakat_hawl_tone(hawl), size: 56) %>
+      <%= render DS::ProgressRing.new(percent: zakat_summary_percent(summary, profile.rules::HAWL_DAYS), tone: zakat_summary_tone(summary), size: 56) %>
       <div class="min-w-0">
         <span class="text-3xl font-medium text-primary tabular-nums privacy-sensitive">
-          <%= zakat_money(hawl.complete? ? result.total_due + result.total_advance : result.money_estimate + result.total_due, result.currency) %>
+          <%= zakat_money(summary.amount, summary.currency) %>
         </span>
         <p class="text-xs text-subdued mt-1">
-          <% if hawl.complete? %>
+          <% case summary.state %>
+          <% when "complete" %>
             <%= t(".due_now") %>
-          <% elsif hawl.running? %>
-            <%= t(".estimate", date: zakat_hijri(hawl.completes_on)) %>
+          <% when "running" %>
+            <%= t(".estimate", date: zakat_hijri(summary.completes_on)) %>
           <% else %>
             <%= t(".below_nisab") %>
           <% end %>
         </p>
+        <% if summary.unpaid? %>
+          <p class="text-xs text-destructive mt-1 privacy-sensitive">
+            <%= t(".unpaid", count: summary.unpaid_years, amount: zakat_money(summary.unpaid_amount, summary.currency)) %>
+          </p>
+        <% end %>
       </div>
     </div>
     <div class="mt-auto pt-4 flex flex-wrap gap-2">
       <%= render DS::Link.new(text: t(".open"), variant: "secondary", size: "sm", href: zakat_path) %>
-      <% if hawl.complete? %>
+      <% if summary.state == "complete" %>
         <%= render DS::Link.new(text: t(".review"), variant: "primary", size: "sm", href: zakat_review_path(step: 1)) %>
       <% end %>
     </div>

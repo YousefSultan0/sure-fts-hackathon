@@ -2,10 +2,10 @@
 <%# Home dashboard: tells the user their zakat time is coming. Prominent when
     zakat is due, due within 30 days, or there are unread alerts; a quiet
     one-line status otherwise. %>
-<% urgent = summary.state == "complete" || summary.due_soon?(30) %>
+<% urgent = summary.state == "complete" || summary.unpaid? || summary.due_soon?(30) %>
 <%# Same priority colours as notifications: red when due, orange within a
     week, amber within a month, green otherwise. %>
-<% level = if summary.state == "complete" then :critical
+<% level = if summary.state == "complete" || summary.unpaid? then :critical
            elsif summary.due_soon?(7) then :high
            elsif summary.due_soon?(30) then :medium
            else :positive
@@ -14,7 +14,7 @@
 <% icon_classes = style[:icon] %>
 <% bar_classes = style[:dot] %>
 
-<%= link_to zakat_path, class: "group block mb-6 rounded-xl shadow-border-xs bg-container hover:bg-surface-hover transition-colors #{"ring-1 #{level == :critical ? "ring-red-500/40" : level == :high ? "ring-orange-500/40" : "ring-warning/40"}" if urgent}" do %>
+<%= link_to zakat_path, class: "group block mb-6 rounded-xl shadow-border-xs bg-container hover:bg-surface-hover transition-colors #{"ring-1 #{style[:ring]}" if urgent}" do %>
   <div class="flex flex-wrap items-center gap-4 px-5 py-4">
     <span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 <%= icon_classes %>">
       <%= icon("hand-coins", size: "md", color: "current") %>
@@ -40,20 +40,27 @@
           <%= t("pages.dashboard.zakat_tile.below") %>
         <% end %>
       </p>
+      <% if summary.unpaid? %>
+        <p class="text-xs text-destructive mt-0.5 truncate privacy-sensitive">
+          <%= t("pages.dashboard.zakat_tile.unpaid", count: summary.unpaid_years, amount: zakat_money(summary.unpaid_amount, summary.currency)) %>
+        </p>
+      <% end %>
     </div>
 
     <% if summary.state == "running" %>
+      <% hawl_days = Current.user.zakat_profile.rules::HAWL_DAYS %>
+      <% day = hawl_days - summary.days_left.clamp(0, hawl_days) %>
       <div class="hidden sm:block w-40">
         <div class="h-1.5 rounded-full bg-surface-inset overflow-hidden">
-          <div class="h-full rounded-full <%= bar_classes %>" style="width: <%= (((354 - summary.days_left.clamp(0, 354)) / 354.0) * 100).round %>%"></div>
+          <div class="h-full rounded-full <%= bar_classes %>" style="width: <%= ((day / hawl_days.to_f) * 100).round %>%"></div>
         </div>
-        <p class="text-[11px] text-subdued mt-1 text-right"><%= t("pages.dashboard.zakat_tile.of_year", day: 354 - summary.days_left.clamp(0, 354)) %></p>
+        <p class="text-xs text-subdued mt-1 text-right"><%= t("pages.dashboard.zakat_tile.of_year", day: day) %></p>
       </div>
     <% end %>
 
     <div class="text-right">
       <p class="text-lg font-semibold text-primary tabular-nums privacy-sensitive"><%= zakat_money(summary.amount, summary.currency) %></p>
-      <p class="text-[11px] text-subdued"><%= summary.state == "complete" ? t("pages.dashboard.zakat_tile.to_pay") : t("pages.dashboard.zakat_tile.estimated") %></p>
+      <p class="text-xs text-subdued"><%= summary.state == "complete" ? t("pages.dashboard.zakat_tile.to_pay") : t("pages.dashboard.zakat_tile.estimated") %></p>
     </div>
     <span class="text-subdued group-hover:text-primary"><%= icon("chevron-right", size: "sm", color: "current") %></span>
   </div>
